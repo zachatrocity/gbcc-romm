@@ -381,20 +381,36 @@ class RommClient(private val config: RommConfig) {
     }
 
     fun fetchCoverBytes(coverUrl: String): ByteArray? {
-        val resolved: HttpUrl = if (coverUrl.startsWith("http://", true) || coverUrl.startsWith("https://", true)) {
-            coverUrl.toHttpUrlOrNull() ?: return null
-        } else {
-            val trimmed = coverUrl.trimStart('/')
-            baseUrl.newBuilder().addPathSegments(trimmed).build()
-        }
+        val resolved = resolveCoverUrl(baseUrl, coverUrl) ?: return null
         return try {
-            val req = newRequestBuilder(resolved).header("Accept", "image/*").get().build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) null else resp.body?.bytes()
+            val builder = Request.Builder()
+                .url(resolved)
+                .header("Accept", "image/*")
+                .header("User-Agent", "gbcc-romm/1.0")
+            if (isSameOrigin(baseUrl, resolved)) {
+                authHeaderValue()?.let { builder.header("Authorization", it) }
+            }
+            http.newCall(builder.get().build()).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val contentType = resp.header("Content-Type")?.lowercase(Locale.ROOT).orEmpty()
+                if (contentType.startsWith("text/") || contentType.contains("json") || contentType.contains("html")) {
+                    return null
+                }
+                resp.body?.bytes()?.takeIf { it.isNotEmpty() }
             }
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun fetchCoverBytes(coverUrls: List<String>): ByteArray? {
+        for (url in coverUrls) {
+            val bytes = fetchCoverBytes(url)
+            if (bytes != null && bytes.isNotEmpty()) {
+                return bytes
+            }
+        }
+        return null
     }
 
     private fun parseRomArray(arr: JSONArray): List<RommRom> {
@@ -487,18 +503,47 @@ class RommClient(private val config: RommConfig) {
             return d?.takeIf { !it.isNaN() && it > 0.0 }
         }
 
+        internal fun isSameOrigin(baseUrl: HttpUrl, target: HttpUrl): Boolean {
+            return baseUrl.host.equals(target.host, ignoreCase = true) && baseUrl.port == target.port
+        }
+
+        internal fun resolveCoverUrl(baseUrl: HttpUrl, rawCoverUrl: String): HttpUrl? {
+            val trimmed = rawCoverUrl.trim()
+            if (trimmed.isEmpty()) return null
+            if (trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            ) {
+                return trimmed.toHttpUrlOrNull() ?: trimmed.replace(" ", "%20").toHttpUrlOrNull()
+            }
+            if (trimmed.startsWith("//")) {
+                val withScheme = "${baseUrl.scheme}:$trimmed"
+                return withScheme.toHttpUrlOrNull() ?: withScheme.replace(" ", "%20").toHttpUrlOrNull()
+            }
+            val basePrefix = baseUrl.encodedPath.trimEnd('/')
+            val relativeTarget = if (trimmed.startsWith("/")) {
+                if (basePrefix.isNotEmpty() && !trimmed.startsWith("$basePrefix/")) {
+                    "$basePrefix$trimmed"
+                } else {
+                    trimmed
+                }
+            } else {
+                trimmed
+            }
+            return baseUrl.resolve(relativeTarget)
+                ?: baseUrl.resolve(relativeTarget.replace(" ", "%20"))
+        }
+
         internal fun parseRomJson(o: JSONObject): RommRom {
             val fsName = o.optString("fs_name", "")
             val fsNameNoExt = o.optString("fs_name_no_ext", "").ifBlank {
                 fsName.substringBeforeLast('.')
             }
             val name = optNullableString(o, "name") ?: fsNameNoExt.ifBlank { fsName }
-            val smallCover = optNullableString(o, "path_cover_small")
-                ?: optNullableString(o, "url_cover")
-                ?: optNullableString(o, "path_cover_large")
-            val largeCover = optNullableString(o, "path_cover_large")
-                ?: optNullableString(o, "url_cover")
-                ?: smallCover
+            val pathCoverSmall = optNullableString(o, "path_cover_small")
+            val pathCoverLarge = optNullableString(o, "path_cover_large")
+            val urlCover = optNullableString(o, "url_cover")
+            val smallCover = pathCoverSmall ?: urlCover ?: pathCoverLarge
+            val largeCover = pathCoverLarge ?: urlCover ?: smallCover
 
             val metaObj = o.optJSONObject("metadatum")
             val igdbObj = o.optJSONObject("igdb_metadata")
@@ -567,6 +612,7 @@ class RommClient(private val config: RommConfig) {
                 averageRating = averageRating,
                 coverUrl = smallCover,
                 largeCoverUrl = largeCover,
+                remoteCoverUrl = urlCover,
                 isIdentified = o.optBoolean("is_identified", false)
             )
 

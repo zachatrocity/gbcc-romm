@@ -38,7 +38,7 @@ object RommGameDetailDialog {
             fallbackIcon = fallbackIconFor(rom.platformSlug, rom.fsName),
             metadata = rom.metadata,
             cachedCoverFileName = null,
-            remoteCoverUrl = rom.largeCoverUrl ?: rom.coverUrl
+            remoteCoverUrls = rom.coverCandidates(preferLarge = true)
         )
 
         val builder = MaterialAlertDialogBuilder(activity)
@@ -91,7 +91,7 @@ object RommGameDetailDialog {
             fallbackIcon = fallbackIconFor(mapping?.platformSlug.orEmpty(), romFile.name),
             metadata = mapping?.metadata,
             cachedCoverFileName = mapping?.coverFileName,
-            remoteCoverUrl = mapping?.metadata?.largeCoverUrl ?: mapping?.metadata?.coverUrl
+            remoteCoverUrls = mapping?.metadata?.coverCandidates(preferLarge = true).orEmpty()
         )
 
         val builder = MaterialAlertDialogBuilder(activity)
@@ -123,7 +123,7 @@ object RommGameDetailDialog {
         fallbackIcon: Int,
         metadata: RommMetadata?,
         cachedCoverFileName: String?,
-        remoteCoverUrl: String?
+        remoteCoverUrls: List<String>
     ) {
         binding.detailTitle.text = title
 
@@ -202,15 +202,22 @@ object RommGameDetailDialog {
         if (cachedBmp != null) {
             binding.detailCover.setImageBitmap(cachedBmp)
         }
-        if (!remoteCoverUrl.isNullOrBlank() && cachedBmp == null && RommPrefs.isConfigured(activity)) {
-            binding.detailCover.tag = remoteCoverUrl
+        val tagKey = remoteCoverUrls.firstOrNull()
+        if (tagKey != null && cachedBmp == null && RommPrefs.isConfigured(activity)) {
+            binding.detailCover.tag = tagKey
             loader.execute {
                 val cfg = RommPrefs.load(activity)
                 if (!cfg.isConfigured) return@execute
-                val bytes = RommClient(cfg).fetchCoverBytes(remoteCoverUrl) ?: return@execute
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@execute
+                val client = RommClient(cfg)
+                var decoded: android.graphics.Bitmap? = null
+                for (url in remoteCoverUrls) {
+                    val bytes = client.fetchCoverBytes(url) ?: continue
+                    decoded = RommGameAdapter.decodeSampledBitmap(bytes, maxDimPx = 512)
+                    if (decoded != null) break
+                }
+                val bmp = decoded ?: return@execute
                 binding.detailCover.post {
-                    if (binding.detailCover.tag == remoteCoverUrl) {
+                    if (binding.detailCover.tag == tagKey) {
                         binding.detailCover.setImageBitmap(bmp)
                     }
                 }

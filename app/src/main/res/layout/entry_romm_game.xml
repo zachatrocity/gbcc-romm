@@ -10,9 +10,9 @@
 
     <ImageView
         android:id="@+id/imageCover"
-        android:layout_width="54dp"
+        android:layout_width="56dp"
         android:layout_height="72dp"
-        android:scaleType="centerCrop"
+        android:scaleType="fitCenter"
         android:contentDescription="@string/romm_cover_description"
         android:src="@drawable/ic_file_gbc" />
 

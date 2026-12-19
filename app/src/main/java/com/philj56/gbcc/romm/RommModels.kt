@@ -77,8 +77,17 @@ data class RommMetadata(
     val averageRating: Double? = null,
     val coverUrl: String? = null,
     val largeCoverUrl: String? = null,
+    val remoteCoverUrl: String? = null,
     val isIdentified: Boolean = false
 ) {
+    fun coverCandidates(preferLarge: Boolean = false): List<String> {
+        val ordered = if (preferLarge) {
+            listOf(largeCoverUrl, remoteCoverUrl, coverUrl)
+        } else {
+            listOf(coverUrl, remoteCoverUrl, largeCoverUrl)
+        }
+        return ordered.mapNotNull { it?.trim()?.takeIf { s -> s.isNotEmpty() } }.distinct()
+    }
     val releaseYear: Int?
         get() {
             val ms = firstReleaseDateMs ?: return null
@@ -183,6 +192,7 @@ data class RommMetadata(
             if (averageRating != null && !averageRating.isNaN()) put("averageRating", averageRating)
             if (!coverUrl.isNullOrBlank()) put("coverUrl", coverUrl)
             if (!largeCoverUrl.isNullOrBlank()) put("largeCoverUrl", largeCoverUrl)
+            if (!remoteCoverUrl.isNullOrBlank()) put("remoteCoverUrl", remoteCoverUrl)
             put("isIdentified", isIdentified)
         }
     }
@@ -227,6 +237,7 @@ data class RommMetadata(
                 averageRating = rating,
                 coverUrl = obj.optString("coverUrl", "").ifBlank { null },
                 largeCoverUrl = obj.optString("largeCoverUrl", "").ifBlank { null },
+                remoteCoverUrl = obj.optString("remoteCoverUrl", "").ifBlank { null },
                 isIdentified = obj.optBoolean("isIdentified", false)
             )
         }
@@ -249,7 +260,16 @@ data class RommRom(
     val sha1Hash: String?,
     val largeCoverUrl: String? = null,
     val metadata: RommMetadata = RommMetadata()
-)
+) {
+    fun coverCandidates(preferLarge: Boolean = false): List<String> {
+        val ordered = if (preferLarge) {
+            listOf(largeCoverUrl, metadata.largeCoverUrl, metadata.remoteCoverUrl, coverUrl, metadata.coverUrl)
+        } else {
+            listOf(coverUrl, metadata.coverUrl, metadata.remoteCoverUrl, largeCoverUrl, metadata.largeCoverUrl)
+        }
+        return ordered.mapNotNull { it?.trim()?.takeIf { s -> s.isNotEmpty() } }.distinct()
+    }
+}
 
 data class RommRomsPage(
     val items: List<RommRom>,

@@ -109,7 +109,7 @@ class FileAdapter(
                     val bmp = cache.loadBitmap(coverFileName, maxDimPx = 192) ?: return@execute
                     imageView.post {
                         if (imageView.tag == coverFileName) {
-                            imageView.scaleType = ImageView.ScaleType.CENTER_CROP
+                            imageView.scaleType = ImageView.ScaleType.FIT_CENTER
                             imageView.setImageBitmap(bmp)
                         }
                     }

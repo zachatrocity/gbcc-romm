@@ -47,10 +47,26 @@ class RommCoverCache(context: Context) {
     }
 
     fun downloadAndCacheCover(client: RommClient, rom: RommRom): String? {
-        val url = rom.coverUrl ?: rom.largeCoverUrl ?: rom.metadata.coverUrl ?: rom.metadata.largeCoverUrl
-            ?: return null
-        val bytes = client.fetchCoverBytes(url) ?: return null
-        return saveCover(rom.id, bytes)
+        val candidates = rom.coverCandidates(preferLarge = false)
+        if (candidates.isEmpty()) return null
+        for (url in candidates) {
+            val bytes = client.fetchCoverBytes(url) ?: continue
+            if (isValidImageBytes(bytes)) {
+                return saveCover(rom.id, bytes)
+            }
+        }
+        return null
+    }
+
+    private fun isValidImageBytes(bytes: ByteArray): Boolean {
+        if (bytes.isEmpty()) return false
+        return try {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            opts.outWidth > 0 && opts.outHeight > 0
+        } catch (_: Exception) {
+            false
+        }
     }
 
     fun loadBitmap(coverFileName: String?, maxDimPx: Int = 256): Bitmap? {

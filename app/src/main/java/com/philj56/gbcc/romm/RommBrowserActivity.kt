@@ -30,6 +30,25 @@ class RommBrowserActivity : BaseActivity() {
     private val downloadExecutor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val clientLock = Any()
+    private var cachedConfig: RommConfig? = null
+    private var cachedClient: RommClient? = null
+
+    private fun sharedClient(): RommClient? {
+        val cfg = RommPrefs.load(this)
+        if (!cfg.isConfigured) return null
+        return synchronized(clientLock) {
+            if (cachedConfig == cfg && cachedClient != null) {
+                cachedClient
+            } else {
+                val created = RommClient(cfg)
+                cachedConfig = cfg
+                cachedClient = created
+                created
+            }
+        }
+    }
+
     private var platforms: List<RommPlatform> = emptyList()
     private var gbPlatformIds: List<Int> = emptyList()
     private var selectedPlatformIds: List<Int> = emptyList()
@@ -72,8 +91,7 @@ class RommBrowserActivity : BaseActivity() {
         adapter = RommGameAdapter(
             isDownloaded = { rom -> findLocalRomFile(rom) },
             loadCover = { coverUrl ->
-                val cfg = RommPrefs.load(this)
-                if (cfg.isConfigured) RommClient(cfg).fetchCoverBytes(coverUrl) else null
+                sharedClient()?.fetchCoverBytes(coverUrl)
             },
             onActionClick = { rom, localFile ->
                 if (localFile != null) {

@@ -23,8 +23,8 @@ class RommGameAdapter(
 
     private val items = mutableListOf<RommRom>()
     private val downloadProgress = mutableMapOf<Int, Int>() // romId -> 0..100 or -1 indeterminate
-    private val coverCache = LruCache<String, Bitmap>(64)
-    private val coverExecutor: ExecutorService = Executors.newFixedThreadPool(3)
+    private val coverCache = LruCache<String, Bitmap>(96)
+    private val coverExecutor: ExecutorService = Executors.newFixedThreadPool(4)
 
     fun submitList(newItems: List<RommRom>) {
         items.clear()
@@ -130,20 +130,26 @@ class RommGameAdapter(
 
             val fallbackRes = RommGameDetailDialog.fallbackIconFor(rom.platformSlug, rom.fsName)
             binding.imageCover.setImageResource(fallbackRes)
-            binding.imageCover.tag = rom.coverUrl
-            val coverUrl = rom.coverUrl
-            if (!coverUrl.isNullOrBlank()) {
-                val cached = coverCache.get(coverUrl)
+            val candidates = rom.coverCandidates(preferLarge = false)
+            val cacheKey = candidates.firstOrNull()
+            binding.imageCover.tag = cacheKey
+            if (cacheKey != null) {
+                val cached = coverCache.get(cacheKey)
                 if (cached != null) {
                     binding.imageCover.setImageBitmap(cached)
                 } else {
                     coverExecutor.execute {
-                        val bytes = loadCover(coverUrl) ?: return@execute
-                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@execute
-                        coverCache.put(coverUrl, bmp)
+                        var bmp: Bitmap? = null
+                        for (candidateUrl in candidates) {
+                            val bytes = loadCover(candidateUrl) ?: continue
+                            bmp = decodeSampledBitmap(bytes, maxDimPx = 256)
+                            if (bmp != null) break
+                        }
+                        val decoded = bmp ?: return@execute
+                        coverCache.put(cacheKey, decoded)
                         binding.imageCover.post {
-                            if (binding.imageCover.tag == coverUrl) {
-                                binding.imageCover.setImageBitmap(bmp)
+                            if (binding.imageCover.tag == cacheKey) {
+                                binding.imageCover.setImageBitmap(decoded)
                             }
                         }
                     }
@@ -164,6 +170,25 @@ class RommGameAdapter(
     }
 
     companion object {
+        internal fun decodeSampledBitmap(bytes: ByteArray, maxDimPx: Int): Bitmap? {
+            return try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+                var sampleSize = 1
+                val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                if (maxSide > maxDimPx && maxDimPx > 0) {
+                    while ((maxSide / (sampleSize * 2)) >= maxDimPx) {
+                        sampleSize *= 2
+                    }
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
         fun formatSize(bytes: Long): String {
             if (bytes <= 0L) return "—"
             val kb = bytes / 1024.0

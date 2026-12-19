@@ -202,4 +202,91 @@ class RommMetadataTest {
         assertEquals("rom_5.img", renamed?.coverFileName)
         assertEquals(listOf("Puzzle"), renamed?.metadata?.genres)
     }
+
+    @Test
+    fun resolveCoverUrlPreservesQueryParamsAndHandlesSubpathsAndExternalHosts() {
+        val rootBase = okhttp3.HttpUrl.Builder()
+            .scheme("https")
+            .host("romm.example.com")
+            .build()
+
+        // RomM path_cover_small includes ?ts=<updated_at> with spaces
+        val withTs = RommClient.resolveCoverUrl(
+            rootBase,
+            "/assets/romm/resources/roms/4/123/cover/small.png?ts=2025-05-01 12:34:56"
+        )
+        assertNotNull(withTs)
+        assertEquals("/assets/romm/resources/roms/4/123/cover/small.png", withTs!!.encodedPath)
+        assertEquals("2025-05-01 12:34:56", withTs.queryParameter("ts"))
+        assertTrue(RommClient.isSameOrigin(rootBase, withTs))
+
+        // Subpath reverse proxy keeps base prefix when cover path doesn't include it
+        val subpathBase = okhttp3.HttpUrl.Builder()
+            .scheme("https")
+            .host("example.com")
+            .addPathSegment("romm")
+            .build()
+        val underSubpath = RommClient.resolveCoverUrl(
+            subpathBase,
+            "/assets/romm/resources/roms/4/123/cover/small.png?ts=42"
+        )
+        assertNotNull(underSubpath)
+        assertEquals("/romm/assets/romm/resources/roms/4/123/cover/small.png", underSubpath!!.encodedPath)
+        assertEquals("42", underSubpath.queryParameter("ts"))
+
+        // Protocol-relative IGDB URL resolves to external host and does NOT share RomM origin
+        val protoRelative = RommClient.resolveCoverUrl(
+            rootBase,
+            "//images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg"
+        )
+        assertNotNull(protoRelative)
+        assertEquals("https://images.igdb.com/igdb/image/upload/t_cover_big/co1234.jpg", protoRelative.toString())
+        assertFalse(RommClient.isSameOrigin(rootBase, protoRelative!!))
+
+        // Full HTTPS external URL
+        val external = RommClient.resolveCoverUrl(
+            rootBase,
+            "https://images.igdb.com/igdb/image/upload/t_cover_small/co999.jpg"
+        )
+        assertNotNull(external)
+        assertEquals("https://images.igdb.com/igdb/image/upload/t_cover_small/co999.jpg", external.toString())
+        assertFalse(RommClient.isSameOrigin(rootBase, external!!))
+    }
+
+    @Test
+    fun coverCandidatesPreserveFallbackOrder() {
+        val json = JSONObject(
+            """
+            {
+              "id": 99,
+              "name": "Alien 3",
+              "fs_name": "Alien 3 (USA).gb",
+              "fs_extension": "gb",
+              "fs_size_bytes": 62464,
+              "platform_id": 1,
+              "platform_slug": "gb",
+              "path_cover_small": "/assets/romm/resources/roms/1/99/cover/small.png?ts=2025-01-01",
+              "path_cover_large": "/assets/romm/resources/roms/1/99/cover/big.png?ts=2025-01-01",
+              "url_cover": "https://images.igdb.com/igdb/image/upload/t_cover_big/co_alien3.jpg"
+            }
+            """.trimIndent()
+        )
+        val rom = RommClient.parseRomJson(json)
+        assertEquals(
+            listOf(
+                "/assets/romm/resources/roms/1/99/cover/small.png?ts=2025-01-01",
+                "https://images.igdb.com/igdb/image/upload/t_cover_big/co_alien3.jpg",
+                "/assets/romm/resources/roms/1/99/cover/big.png?ts=2025-01-01"
+            ),
+            rom.coverCandidates(preferLarge = false)
+        )
+        assertEquals(
+            listOf(
+                "/assets/romm/resources/roms/1/99/cover/big.png?ts=2025-01-01",
+                "https://images.igdb.com/igdb/image/upload/t_cover_big/co_alien3.jpg",
+                "/assets/romm/resources/roms/1/99/cover/small.png?ts=2025-01-01"
+            ),
+            rom.coverCandidates(preferLarge = true)
+        )
+    }
 }

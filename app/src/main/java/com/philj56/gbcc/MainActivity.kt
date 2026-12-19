@@ -271,7 +271,12 @@ class MainActivity : BaseActivity() {
 
     private fun hydrateExistingMappingsIfNeeded() {
         if (hydratedMappingsOnce || !RommPrefs.isConfigured(this)) return
-        val unhydrated = mappingStore.all().filter { it.metadata == null || it.metadataUpdatedAtMs == 0L }
+        val unhydrated = mappingStore.all().filter { m ->
+            val needsMetadata = m.metadata == null || m.metadataUpdatedAtMs == 0L
+            val hasCoverFile = m.coverFileName != null && coverCache.getCoverFile(m.coverFileName) != null
+            val needsCover = !hasCoverFile && m.metadata?.coverCandidates()?.isNotEmpty() == true
+            needsMetadata || needsCover
+        }
         if (unhydrated.isEmpty()) {
             hydratedMappingsOnce = true
             return
@@ -284,7 +289,7 @@ class MainActivity : BaseActivity() {
                 val candidate = findLocalRomFileByName(mapping.localFileName) ?: continue
                 try {
                     val updated = syncMgr.syncMetadataForLocalRom(candidate, forceRefresh = false)
-                    if (updated?.metadata != null) changed = true
+                    if (updated?.metadata != null || updated?.coverFileName != null) changed = true
                 } catch (_: Exception) {
                 }
             }
