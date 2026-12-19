@@ -192,6 +192,20 @@ class ArrangeActivity : BaseActivity() {
             binding.toggleSystemMode.setText(R.string.arrange_mode_gb)
             updateLayout(isGbcSkin())
         }
+        applyArrangeScreenBounds()
+    }
+
+    private fun applyArrangeScreenBounds() {
+        val aspectW = if (gbaMode) 240 else 160
+        val aspectH = if (gbaMode) 160 else 144
+        ScreenLayoutHelper.applyScreenBounds(
+            screen = binding.screen,
+            containerWidth = binding.layout.width,
+            containerHeight = binding.layout.height,
+            aspectWidth = aspectW,
+            aspectHeight = aspectH,
+            isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        )
     }
 
     private fun loadTranslations() {
@@ -230,6 +244,9 @@ class ArrangeActivity : BaseActivity() {
 
         binding = ActivityArrangeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.layout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyArrangeScreenBounds()
+        }
 
         defaultTurboThumbTint = binding.turboToggleLayout.turboToggle.thumbTintList
         defaultTurboTrackTint = binding.turboToggleLayout.turboToggle.trackTintList
@@ -282,6 +299,7 @@ class ArrangeActivity : BaseActivity() {
         binding.sliders.lrSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
 
         if (!prefs.getBoolean("show_turbo", false)) {
+            binding.turboToggleLayout.root.visibility = View.GONE
             binding.turboToggleLayout.turboToggle.visibility = View.GONE
         }
 

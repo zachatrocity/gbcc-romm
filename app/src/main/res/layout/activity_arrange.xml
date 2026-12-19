@@ -27,14 +27,16 @@
         android:id="@+id/screen"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="24dp"
+        android:layout_marginStart="20dp"
         android:layout_marginTop="24dp"
-        android:layout_marginEnd="24dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="24dp"
         android:background="#111"
-        app:layout_constrainedWidth="true"
+        app:layout_constraintBottom_toTopOf="@+id/controlsTopBarrier"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.15" />
 
     <ImageView
         android:id="@+id/screenBorderBottom"
@@ -76,46 +78,46 @@
         app:layout_constraintEnd_toEndOf="@+id/screenBorderRight"
         app:layout_constraintStart_toStartOf="@+id/screenBorderLeft" />
 
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/controlsTopBarrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="top"
+        app:constraint_referenced_ids="buttonL,buttonR,turboToggleLayout,dpad" />
+
     <com.philj56.gbcc.arrange.ResizableImage
         android:id="@+id/buttonA"
         android:layout_width="64dp"
         android:layout_height="64dp"
-        android:layout_marginEnd="32dp"
+        android:layout_marginEnd="16dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/a_button_description"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_button_ab"
         app:layout_constraintBottom_toBottomOf="@+id/dpad"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_chainStyle="spread_inside"
         app:layout_constraintTop_toTopOf="@+id/dpad"
-        app:layout_constraintVertical_bias="0.33" />
+        app:layout_constraintVertical_bias="0.20" />
 
     <com.philj56.gbcc.arrange.ResizableImage
         android:id="@+id/buttonB"
         android:layout_width="64dp"
         android:layout_height="64dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="32dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginTop="38dp"
+        android:layout_marginEnd="14dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/b_button_description"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_button_ab"
-        app:layout_constraintBottom_toBottomOf="@+id/buttonA"
         app:layout_constraintEnd_toStartOf="@+id/buttonA"
-        app:layout_constraintHorizontal_bias="1.0"
-        app:layout_constraintStart_toEndOf="@+id/dpad"
-        app:layout_constraintTop_toTopOf="@+id/buttonA"
-        app:layout_constraintVertical_bias="0.0" />
+        app:layout_constraintTop_toTopOf="@+id/buttonA" />
 
     <com.philj56.gbcc.arrange.ResizableImage
         android:id="@+id/buttonStart"
         android:layout_width="64dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="8dp"
+        android:layout_height="44dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="16dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/start_button_description"
         android:scaleType="fitCenter"
@@ -129,10 +131,10 @@
     <com.philj56.gbcc.arrange.ResizableImage
         android:id="@+id/buttonSelect"
         android:layout_width="64dp"
-        android:layout_height="48dp"
+        android:layout_height="44dp"
         android:layout_marginStart="16dp"
         android:layout_marginEnd="8dp"
-        android:layout_marginBottom="48dp"
+        android:layout_marginBottom="28dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/select_button_description"
         android:scaleType="fitCenter"
@@ -145,56 +147,53 @@
 
     <com.philj56.gbcc.arrange.ResizableImage
         android:id="@+id/buttonL"
-        android:layout_width="72dp"
+        android:layout_width="76dp"
         android:layout_height="36dp"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginBottom="24dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/l_button_description"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_button_lr"
         android:visibility="gone"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/screenBorderBottom" />
+        app:layout_constraintBottom_toTopOf="@+id/dpad"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <com.philj56.gbcc.arrange.ResizableImage
         android:id="@+id/buttonR"
-        android:layout_width="72dp"
+        android:layout_width="76dp"
         android:layout_height="36dp"
-        android:layout_marginTop="8dp"
         android:layout_marginEnd="16dp"
+        android:layout_marginBottom="24dp"
         android:background="@android:color/transparent"
         android:contentDescription="@string/r_button_description"
         android:scaleType="fitCenter"
         android:src="@drawable/ic_button_lr"
         android:visibility="gone"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/screenBorderBottom" />
+        app:layout_constraintBottom_toTopOf="@+id/dpad"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <include
         android:id="@+id/dpad"
+        layout="@layout/button_dpad_resizable"
         android:layout_width="156dip"
         android:layout_height="156dip"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginBottom="28dp"
         android:contentDescription="@string/dpad_description"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintHorizontal_chainStyle="spread_inside"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/screen"
-        app:layout_constraintVertical_bias="0.33"
-        layout="@layout/button_dpad_resizable" />
+        app:layout_constraintBottom_toTopOf="@+id/buttonSelect"
+        app:layout_constraintStart_toStartOf="parent" />
 
     <include
         android:id="@+id/turboToggleLayout"
+        layout="@layout/switch_turbo_resizable"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:layout_marginBottom="22dp"
         app:layout_constraintBottom_toTopOf="@+id/dpad"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/screenBorderBottom"
-        layout="@layout/switch_turbo_resizable"/>
+        app:layout_constraintStart_toStartOf="parent" />
+
 
     <ImageView
         android:id="@+id/topRightCorner"

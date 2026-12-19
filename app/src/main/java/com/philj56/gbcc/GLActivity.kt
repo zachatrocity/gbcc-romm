@@ -567,7 +567,18 @@ class GLActivity : BaseActivity(), SensorEventListener {
         setContentView(binding.root)
         ensureShadersExtracted()
         binding.screen.bindCore(core)
+        binding.gameboyLayout.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            ScreenLayoutHelper.applyScreenBounds(
+                screen = binding.screen,
+                containerWidth = v.width,
+                containerHeight = v.height,
+                aspectWidth = core.system.width,
+                aspectHeight = core.system.height,
+                isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            )
+        }
         hideNavigation()
+
 
         val save = filesDir.resolve("saves")
         save.mkdirs()
