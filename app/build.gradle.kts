@@ -12,12 +12,23 @@ base {
 android {
 	compileSdk = 33
 	buildToolsVersion = "33.0.0"
+	signingConfigs {
+		create("release") {
+			val ksPath = System.getenv("SIGNING_KEYSTORE_PATH")
+			if (!ksPath.isNullOrBlank()) {
+				storeFile = file(ksPath)
+				storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+				keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+				keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+			}
+		}
+	}
 	defaultConfig {
-		applicationId = "com.philj56.gbcc"
+		applicationId = "com.philj56.gbcc.romm"
 		minSdk = 21
 		targetSdk = 33
-		versionCode = 41
-		versionName = "beta41"
+		versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 100
+		versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		externalNativeBuild {
 			cmake {
@@ -36,6 +47,9 @@ android {
 	}
 	buildTypes {
 		release {
+			if (!System.getenv("SIGNING_KEYSTORE_PATH").isNullOrBlank()) {
+				signingConfig = signingConfigs.getByName("release")
+			}
 			proguardFiles(
 				getDefaultProguardFile("proguard-android-optimize.txt"),
 				"proguard-rules.pro"

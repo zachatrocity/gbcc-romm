@@ -1,24 +1,31 @@
-# [GBCC Android](https://gbcc.github.io)
-This is the android front-end to [GBCC](https://gbcc.github.io), a
-cross-platform Game Boy and Game Boy Color emulator written in C with a focus
-on accuracy. See the [main repository](https://github.com/philj56/gbcc) for
-details.
+# GBCC RomM
+
+Android front-end to [GBCC](https://gbcc.github.io) (Game Boy & Game Boy Color emulator) forked from [philj56/gbcc-android](https://github.com/philj56/gbcc-android), with built-in **[RomM](https://romm.app)** integration.
+
+## Features added in GBCC RomM
+- **RomM Server settings** (*Settings → RomM Server* or tap the cloud icon on the main toolbar): connect via HTTP or HTTPS using username/password or Bearer API token, with a built-in connection test.
+- **RomM Library browser & downloader**: search your RomM Game Boy / Game Boy Color library, filter by platform, view cover art, and download individual games directly to your device (supports raw `.gb`/`.gbc`, `.zip`, and `.7z` archives).
+- **Save sync (`.sav`) to & from RomM**:
+  - Long-press any local game → **Sync save with RomM** for Smart Sync (keeps newest), Upload, or Download (with automatic `.sav.bak` backup).
+  - Automatic ROM matching for downloaded games and existing local ROMs (by MD5/CRC32 hash or filename).
+  - One-tap **Sync all saves** in the RomM Library toolbar and optional automatic save upload on game exit.
 
 ## Install
-You can get gbcc on [Google Play](https://play.google.com/store/apps/details?id=com.philj56.gbcc).
 
-### Prebuilt packages ![](https://github.com/philj56/gbcc-android/workflows/Build%20APK/badge.svg)
-Debug packages are generated on each commit. To download them, navigate to the
-[actions](https://github.com/philj56/gbcc-android/actions) tab (you'll need to
-be logged in to GitHub to do this). Select the latest "Build Packages" job that
-succeeded, and look for the artifacts dropdown.
+### Obtainium (recommended — automatic updates)
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium).
+2. Tap **[Add GBCC RomM to Obtainium](https://apps.obtainium.imdevjr.com/redirect?r=obtainium%3A%2F%2Fadd%2F%257B%2522id%2522%253A%2522com.philj56.gbcc.romm%2522%252C%2522url%2522%253A%2522https%253A%252F%252Fgithub.com%252Fzachatrocity%252Fgbcc-romm%2522%252C%2522author%2522%253A%2522zachatrocity%2522%252C%2522name%2522%253A%2522GBCC%2520RomM%2522%252C%2522additionalSettings%2522%253A%2522%257B%255C%2522apkFilterRegEx%255C%2522%253A%255C%2522gbcc-romm-universal-release%255C%255C%255C%255C.apk%2524%255C%2522%252C%255C%2522includePrereleases%255C%2522%253Afalse%257D%2522%257D)** — or add it manually in Obtainium:
+   - **App source URL:** `https://github.com/zachatrocity/gbcc-romm`
+   - **APK filter regex:** `gbcc-romm-universal-release\.apk$`
 
-### From source
-I'll write up instructions on this at some point, but it's pretty much just
-install the Android SDK & NDK, clone this repo recursively, and then run
+### Direct APK download
+Download the latest signed `gbcc-romm-universal-release.apk` from the [Releases](https://github.com/zachatrocity/gbcc-romm/releases) page.
+
+## Building from source
+Install the Android SDK & NDK, clone recursively, and run:
 
 ```sh
-./gradlew build
+./gradlew assembleRelease
 ```
 
-This will generate the apks in `app/build/outputs/apk/`.
+Release APKs are signed consistently in CI using the repository's release keystore secrets and published automatically when pushing a `v*` tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`).

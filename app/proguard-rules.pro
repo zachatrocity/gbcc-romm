@@ -2,12 +2,24 @@
 	<init>();
 }
 
-#-dontobfuscate
+-keep class com.philj56.gbcc.romm.** { *; }
+
+# OkHttp & Commons Compress optional runtime dependencies
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.luben.**
+-dontwarn org.brotli.**
+-dontwarn java.nio.file.**
 
 # For readable stack traces
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile, LineNumberTable
 
-# Allows some shrinking, safe when not making a library?
 -repackageclasses ''
 -allowaccessmodification
