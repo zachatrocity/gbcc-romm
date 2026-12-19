@@ -32,7 +32,7 @@ android {
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		externalNativeBuild {
 			cmake {
-				targets.add("gbcc")
+				targets.addAll(listOf("gbcc", "gba"))
 			}
 		}
 		ndk {

@@ -40,6 +40,7 @@ import android.view.*
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -56,6 +57,10 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philj56.gbcc.databinding.ActivityGlBinding
+import com.philj56.gbcc.emu.EmulatorCore
+import com.philj56.gbcc.emu.EmulatorSystem
+import com.philj56.gbcc.emu.GbccCore
+import com.philj56.gbcc.emu.MgbaCore
 import com.philj56.gbcc.romm.RommSaveSyncManager
 import java.io.File
 import java.nio.ByteBuffer
@@ -173,78 +178,39 @@ class GLActivity : BaseActivity(), SensorEventListener {
     private var currentScreen = Screen.GAMEBOY
 
     private lateinit var binding: ActivityGlBinding
-
-    private external fun chdir(dirName: String)
-    private external fun checkRom(file: String): Boolean
-    private external fun loadRom(
-        file: String,
-        sampleRate: Int,
-        samplesPerBuffer: Int,
-        saveDir: String,
-        configFile: String?,
-        cheatFile: String?,
-        prefs: SharedPreferences
-    ): Boolean
-    private external fun getErrorMessage(): String
-    private external fun quit()
-    private external fun press(button: Int, pressed: Boolean)
-    private external fun isPressed(button: Int) : Boolean
-    private external fun toggleTurbo(): Boolean
-    private external fun toggleMenu()
-    private external fun saveState(state: Int)
-    private external fun loadState(state: Int)
-    private external fun getOptions(): ByteArray
-    private external fun setOptions(options: ByteArray)
-    private external fun checkVibrationFun(): Boolean
-    private external fun checkErrorFun(): Boolean
-    private external fun checkTurboFun(): Boolean
-    private external fun flushLogs()
-    private external fun updateAccelerometer(x: Float, y: Float)
-    private external fun updateCamera(
-        array: ByteBuffer,
-        width: Int,
-        height: Int,
-        rotation: Int,
-        rowStride: Int
-    )
-    private external fun initialiseTileset(width: Int, height: Int, data: ByteArray)
-    private external fun destroyTileset()
-    private external fun setCameraImage(data: ByteArray)
-    private external fun hasRumble(): Boolean
-    private external fun hasAccelerometer(): Boolean
-    private external fun isCamera(): Boolean
-    private external fun printerConnected(): Boolean
-    private external fun shouldStartPrinting(): Boolean
-    private external fun isPrinting(): Boolean
-    private external fun updatePrinter(): Boolean
-    private external fun getPrinterStrip(): ByteArray
-    private external fun resetPrinter()
-
+    private lateinit var core: EmulatorCore
+    private var gbaMenuShowing = false
+    private var activeGbaDialog: AlertDialog? = null
 
     init {
         checkEmulatorState = Runnable {
-            if (printerConnected()) {
-                binding.printerTransitionButton.visibility = View.VISIBLE
-            } else {
-                binding.printerTransitionButton.visibility = View.GONE
-            }
-            if (shouldStartPrinting() || (isPrinting() && (printerAudio.playState != AudioTrack.PLAYSTATE_PLAYING))) {
-                if (printerConnected()) {
-                    print()
+            if (core.supportsPrinter()) {
+                if (core.printerConnected()) {
+                    binding.printerTransitionButton.visibility = View.VISIBLE
                 } else {
-                    // Something went wrong, reset the printer to be safe
-                    resetPrinter()
+                    binding.printerTransitionButton.visibility = View.GONE
+                }
+                if (core.shouldStartPrinting() || (core.isPrinting() && (printerAudio.playState != AudioTrack.PLAYSTATE_PLAYING))) {
+                    if (core.printerConnected()) {
+                        print()
+                    } else {
+                        // Something went wrong, reset the printer to be safe
+                        core.resetPrinter()
+                    }
                 }
             }
-            if (checkVibrationFun()) {
+            if (core.checkVibration()) {
                 rumblePakVibrate(prefs.getInt("rumble_strength", 255))
             }
-            val turbo = checkTurboFun()
+            val turbo = core.checkTurbo()
             if (binding.turboToggle.isChecked != turbo) {
                 binding.turboToggle.isChecked = turbo
             }
-            if (checkErrorFun()) {
-                flushLogs()
+            if (core.checkError()) {
+                core.flushLogs()
+                val logText = filesDir.resolve("gbcc.log").let { logFile ->
+                    if (logFile.exists()) logFile.readText() else core.getErrorMessage()
+                }
                 MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.invalid_opcode_title)
                     .setMessage(R.string.invalid_opcode_description)
@@ -258,7 +224,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
                             putExtra(Intent.EXTRA_SUBJECT, "Bug report")
                             putExtra(
                                 Intent.EXTRA_TEXT,
-                                "Crash log:\n----------\n" + filesDir.resolve("gbcc.log").readText()
+                                "Crash log:\n----------\n" + logText
                             )
                         }
                         try {
@@ -339,7 +305,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
                 when (motionEvent.action) {
                     MotionEvent.ACTION_DOWN -> {
                         if (!button.isPressed) {
-                            press(button.id, true)
+                            core.press(button.id, true)
                         }
                         button.isNormalPressed = true
                         button.view.isPressed = true && animateButtons
@@ -354,7 +320,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
                                 button2.isMotionPressed = false
                             }
                             if (lastPressed && !button2.isPressed) {
-                                press(button2.id, false)
+                                core.press(button2.id, false)
                                 button2.view.isPressed = false
                                 hapticVibrate(button2.view, false)
                             }
@@ -370,7 +336,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
                                 val pressed = button2.isPressed
                                 if (pressed != lastPressed) {
                                     hapticVibrate(button2.view, pressed)
-                                    press(button2.id, pressed)
+                                    core.press(button2.id, pressed)
                                     button2.view.isPressed = pressed && animateButtons
                                 }
                             }
@@ -400,8 +366,14 @@ class GLActivity : BaseActivity(), SensorEventListener {
         }
         window.setBackgroundDrawableResource(bgColor)
 
-        binding.screen.setOnClickListener { toggleMenu() }
-        binding.turboToggle.setOnClickListener { toggleTurbo() }
+        binding.screen.setOnClickListener {
+            if (core.supportsInGlMenu()) {
+                core.toggleMenu()
+            } else {
+                showGbaMenu()
+            }
+        }
+        binding.turboToggle.setOnClickListener { core.toggleTurbo() }
 
         if (!gbc) {
             val screenBorderColor: Int
@@ -505,37 +477,46 @@ class GLActivity : BaseActivity(), SensorEventListener {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback { showBackPrompt() }
-        chdir(filesDir.absolutePath)
 
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         requestedOrientation = prefs.getString("orientation", "-1")?.toInt() ?: -1
-        binding = ActivityGlBinding.inflate(layoutInflater)
-        setContentView(binding.root)
-        hideNavigation()
 
-        val save = filesDir.resolve("saves")
-        save.mkdirs()
-        saveDir = save.absolutePath
         val bundle = intent.extras
         filename = bundle?.getString("file") ?: ""
         if (filename == "") {
             Log.e("GBCC", "No rom provided.")
             finish()
+            return
         }
-        if (!checkRom(filename)) {
+
+        val system = EmulatorSystem.fromFileName(filename)
+        core = if (system == EmulatorSystem.GBA) MgbaCore() else GbccCore(system)
+        core.chdir(filesDir.absolutePath)
+
+        if (!core.checkRom(filename)) {
             Toast.makeText(
                 this,
-                "Error loading ROM:\n" + getErrorMessage().trim(),
+                "Error loading ROM:\n" + core.getErrorMessage().trim(),
                 Toast.LENGTH_SHORT
             ).show()
             finish()
+            return
         }
+
+        binding = ActivityGlBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        binding.screen.bindCore(core)
+        hideNavigation()
+
+        val save = filesDir.resolve("saves")
+        save.mkdirs()
+        saveDir = save.absolutePath
 
         updateLayout(
             when (prefs.getString("skin", "auto")) {
                 "dmg" -> false
                 "gbc" -> true
-                else -> filename.endsWith("gbc")
+                else -> system != EmulatorSystem.DMG
             }
         )
 
@@ -550,7 +531,9 @@ class GLActivity : BaseActivity(), SensorEventListener {
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
 
-        checkFiles()
+        if (core.supportsInGlMenu() || core.isCamera()) {
+            checkFiles()
+        }
 
         if (savedInstanceState != null) {
             resume = resume || savedInstanceState.getBoolean("resume")
@@ -678,7 +661,11 @@ class GLActivity : BaseActivity(), SensorEventListener {
         additionalMappings[prefs.getInt(getString(R.string.additional_map_menu_key), -1)] = "menu"
         additionalMappings[prefs.getInt(getString(R.string.additional_map_back_key), -1)] = "back"
 
-        initialisePrinter()
+        if (core.supportsPrinter()) {
+            initialisePrinter()
+        } else {
+            binding.printerTransitionButton.visibility = View.GONE
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -743,8 +730,8 @@ class GLActivity : BaseActivity(), SensorEventListener {
         val cheatFile = filesDir.resolve("config/" + File(filename).nameWithoutExtension + ".cheats").let {
             if (it.exists()) it else null
         }
-        tempOptions?.let { setOptions(it) }
-        loadedSuccessfully = loadRom(
+        tempOptions?.let { core.setOptions(it) }
+        loadedSuccessfully = core.loadRom(
             filename,
             sampleRate,
             framesPerBuffer,
@@ -758,7 +745,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
         if (!loadedSuccessfully) {
             Toast.makeText(
                 this,
-                "Error loading ROM:\n" + getErrorMessage().trim(),
+                "Error loading ROM:\n" + core.getErrorMessage().trim(),
                 Toast.LENGTH_SHORT
             ).show()
             finish()
@@ -788,19 +775,19 @@ class GLActivity : BaseActivity(), SensorEventListener {
         }
         handler.post(checkEmulatorState)
         if (!reboot && (resume || prefs.getBoolean("auto_resume", false))) {
-            loadState(autoSaveState)
+            core.loadState(autoSaveState)
             binding.turboToggle.isChecked = false
             resume = false
         }
-        if (resumePrinting) {
+        if (resumePrinting && core.supportsPrinter()) {
             print()
             resumePrinting = false
         }
         reboot = false
-        if (hasAccelerometer()) {
+        if (core.hasAccelerometer()) {
             sensorManager.registerListener(this, accelerometer, 10000)
         }
-        if (isCamera()) {
+        if (core.isCamera()) {
             if (checkCameraPermission()) {
                 startCamera()
             } else if (!cameraPermissionRefused) {
@@ -813,13 +800,15 @@ class GLActivity : BaseActivity(), SensorEventListener {
 
     private fun stopGBCC() {
         if (loadedSuccessfully) {
-            resumePrinting = (printerAudio.playState == AudioTrack.PLAYSTATE_PLAYING)
-            stopPrinting()
-            tempOptions = getOptions()
+            if (core.supportsPrinter()) {
+                resumePrinting = (printerAudio.playState == AudioTrack.PLAYSTATE_PLAYING)
+                stopPrinting()
+            }
+            tempOptions = core.getOptions()
             sensorManager.unregisterListener(this)
             handler.removeCallbacks(checkEmulatorState)
-            saveState(autoSaveState)
-            quit()
+            core.saveState(autoSaveState)
+            core.quit()
             resume = true
             val romPath = filename
             val appCtx = applicationContext
@@ -834,13 +823,19 @@ class GLActivity : BaseActivity(), SensorEventListener {
 
 
     override fun onPause() {
+        gbaMenuShowing = false
+        activeGbaDialog?.setOnDismissListener(null)
+        activeGbaDialog?.dismiss()
+        activeGbaDialog = null
         stopGBCC()
         binding.screen.onPause()
         super.onPause()
     }
 
     override fun onDestroy() {
-        destroyTileset()
+        if (::core.isInitialized && (core.supportsInGlMenu() || core.isCamera())) {
+            core.destroyTileset()
+        }
         super.onDestroy()
     }
 
@@ -866,10 +861,10 @@ class GLActivity : BaseActivity(), SensorEventListener {
                     windowManager.defaultDisplay.rotation
                 }
             when (rotation) {
-                Surface.ROTATION_0 -> updateAccelerometer(event.values[0], event.values[1])
-                Surface.ROTATION_90 -> updateAccelerometer(-event.values[1], event.values[0])
-                Surface.ROTATION_180 -> updateAccelerometer(-event.values[0], -event.values[1])
-                Surface.ROTATION_270 -> updateAccelerometer(event.values[1], -event.values[0])
+                Surface.ROTATION_0 -> core.updateAccelerometer(event.values[0], event.values[1])
+                Surface.ROTATION_90 -> core.updateAccelerometer(-event.values[1], event.values[0])
+                Surface.ROTATION_180 -> core.updateAccelerometer(-event.values[0], -event.values[1])
+                Surface.ROTATION_270 -> core.updateAccelerometer(event.values[1], -event.values[0])
             }
         }
     }
@@ -902,13 +897,13 @@ class GLActivity : BaseActivity(), SensorEventListener {
             val bitmap = BitmapFactory.decodeStream(it)
             val buf = ByteBuffer.allocate(bitmap.allocationByteCount)
             bitmap.copyPixelsToBuffer(buf)
-            initialiseTileset(bitmap.width, bitmap.height, buf.array())
+            core.initialiseTileset(bitmap.width, bitmap.height, buf.array())
         }
         assets.open("camera.png").use {
             val bitmap = BitmapFactory.decodeStream(it)
             val buf = ByteBuffer.allocate(bitmap.allocationByteCount)
             bitmap.copyPixelsToBuffer(buf)
-            setCameraImage(buf.array())
+            core.setCameraImage(buf.array())
         }
     }
 
@@ -936,7 +931,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
                 // Images are always in YUV_420_888 format, with Y as plane 0
                 // with a pixel stride of 1, so we can just grab the greyscale from here
                 val yplane = image.planes[0]
-                updateCamera(
+                core.updateCamera(
                     yplane.buffer,
                     image.width,
                     image.height,
@@ -1078,7 +1073,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
 
             fun tiltValue(x: Float, y: Float) {
                 val g = 9.81f
-                updateAccelerometer(-g * x, g * y)
+                core.updateAccelerometer(-g * x, g * y)
                 disableAccelerometer = true
             }
 
@@ -1133,6 +1128,151 @@ class GLActivity : BaseActivity(), SensorEventListener {
         }
     }
 
+    private fun applyImmersiveToDialog(dialog: AlertDialog) {
+        dialog.window?.let {
+            WindowCompat.getInsetsController(it, it.decorView).let { controller ->
+                controller.systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
+    private fun showGbaMenu() {
+        if (gbaMenuShowing || !loadedSuccessfully) {
+            return
+        }
+        gbaMenuShowing = true
+        core.setPaused(true)
+        showGbaMenuDialog()
+    }
+
+    private fun showGbaMenuDialog() {
+        val gbaShaders = listOf("Colour Correct", "Subpixel", "Nothing")
+        val currentShader = core.getShader().ifEmpty { "Colour Correct" }
+        val frameBlending = core.getFrameBlending()
+        val turboSpeed = core.getTurboSpeed()
+        val turboSpeedLabel = when {
+            turboSpeed <= 0f -> "Unlimited"
+            turboSpeed == turboSpeed.toInt().toFloat() -> "${turboSpeed.toInt()}x"
+            else -> "${turboSpeed}x"
+        }
+
+        val items = arrayOf(
+            "Resume",
+            "Save State…",
+            "Load State…",
+            "Shader: $currentShader",
+            "Frame Blending: ${if (frameBlending) "On" else "Off"}",
+            "Fast-Forward: $turboSpeedLabel",
+            "Reset Game",
+            "Quit Game"
+        )
+
+        var keepPaused = false
+        var quitting = false
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle("GBA Menu")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> Unit // Resume
+                    1 -> {
+                        keepPaused = true
+                        showGbaStateSlotDialog(save = true)
+                    }
+                    2 -> {
+                        keepPaused = true
+                        showGbaStateSlotDialog(save = false)
+                    }
+                    3 -> {
+                        keepPaused = true
+                        val idx = gbaShaders.indexOf(currentShader)
+                        val nextShader = gbaShaders[(idx + 1) % gbaShaders.size]
+                        core.setShader(nextShader)
+                        prefs.edit().putString("shader_gba", nextShader).apply()
+                        showGbaMenuDialog()
+                    }
+                    4 -> {
+                        keepPaused = true
+                        core.setFrameBlending(!frameBlending)
+                        showGbaMenuDialog()
+                    }
+                    5 -> {
+                        keepPaused = true
+                        val speeds = listOf(0f, 2f, 3f, 4f)
+                        val idx = speeds.indexOfFirst { abs(it - turboSpeed) < 0.01f }
+                        val nextSpeed = speeds[(idx + 1) % speeds.size]
+                        core.setTurboSpeed(nextSpeed)
+                        showGbaMenuDialog()
+                    }
+                    6 -> core.reset()
+                    7 -> {
+                        quitting = true
+                        gbaMenuShowing = false
+                        finish()
+                    }
+                }
+            }
+            .setOnDismissListener {
+                if (!keepPaused && !quitting) {
+                    activeGbaDialog = null
+                    gbaMenuShowing = false
+                    if (loadedSuccessfully) {
+                        core.setPaused(false)
+                    }
+                    hideNavigation()
+                }
+            }
+            .create()
+
+        activeGbaDialog = dialog
+        applyImmersiveToDialog(dialog)
+        dialog.show()
+    }
+
+    private fun showGbaStateSlotDialog(save: Boolean) {
+        val slots = Array(9) { "Slot ${it + 1}" }
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(if (save) "Save State" else "Load State")
+            .setItems(slots) { _, which ->
+                val slot = which + 1
+                if (save) {
+                    val ok = if (core is MgbaCore) {
+                        (core as MgbaCore).saveStateChecked(slot)
+                    } else {
+                        core.saveState(slot)
+                        true
+                    }
+                    val msg = if (ok) "Saved state $slot" else "Failed to save state $slot"
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                } else {
+                    val ok = if (core is MgbaCore) {
+                        (core as MgbaCore).loadStateChecked(slot)
+                    } else {
+                        core.loadState(slot)
+                        true
+                    }
+                    val msg = if (ok) "Loaded state $slot" else "No save state in slot $slot"
+                    Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                activeGbaDialog = null
+                gbaMenuShowing = false
+                if (loadedSuccessfully) {
+                    core.setPaused(false)
+                }
+                hideNavigation()
+            }
+            .create()
+
+        activeGbaDialog = dialog
+        applyImmersiveToDialog(dialog)
+        dialog.show()
+    }
+
     private fun gamepadPress(keyCode: Int, pressed: Boolean): Boolean {
         val action = when(keyCode) {
             in KEYCODE_TO_STRING_MAP -> {
@@ -1149,7 +1289,14 @@ class GLActivity : BaseActivity(), SensorEventListener {
         when (action) {
             "back" -> onBackPressedDispatcher.onBackPressed()
             "turbo" -> if (pressed) toggleTurboWrapper()
-            else -> press(button, pressed)
+            "menu" -> {
+                if (core.supportsInGlMenu()) {
+                    core.press(button, pressed)
+                } else if (pressed) {
+                    showGbaMenu()
+                }
+            }
+            else -> core.press(button, pressed)
         }
         return true
     }
@@ -1161,24 +1308,24 @@ class GLActivity : BaseActivity(), SensorEventListener {
         val toggledOff = (lastState or dpadState) xor dpadState
 
         if (toggledOn and 1 > 0) {
-            press(BUTTON_CODE_UP, true)
+            core.press(BUTTON_CODE_UP, true)
         } else if (toggledOff and 1 > 0) {
-            press(BUTTON_CODE_UP, false)
+            core.press(BUTTON_CODE_UP, false)
         }
         if (toggledOn and 2 > 0) {
-            press(BUTTON_CODE_DOWN, true)
+            core.press(BUTTON_CODE_DOWN, true)
         } else if (toggledOff and 2 > 0) {
-            press(BUTTON_CODE_DOWN, false)
+            core.press(BUTTON_CODE_DOWN, false)
         }
         if (toggledOn and 4 > 0) {
-            press(BUTTON_CODE_LEFT, true)
+            core.press(BUTTON_CODE_LEFT, true)
         } else if (toggledOff and 4 > 0) {
-            press(BUTTON_CODE_LEFT, false)
+            core.press(BUTTON_CODE_LEFT, false)
         }
         if (toggledOn and 8 > 0) {
-            press(BUTTON_CODE_RIGHT, true)
+            core.press(BUTTON_CODE_RIGHT, true)
         } else if (toggledOff and 8 > 0) {
-            press(BUTTON_CODE_RIGHT, false)
+            core.press(BUTTON_CODE_RIGHT, false)
         }
 
         return (toggledOn or toggledOff) > 0
@@ -1205,7 +1352,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
     }
 
     private fun toggleTurboWrapper() {
-        val turbo = toggleTurbo()
+        val turbo = core.toggleTurbo()
         binding.turboToggle.isChecked = turbo
     }
 
@@ -1421,8 +1568,8 @@ class GLActivity : BaseActivity(), SensorEventListener {
                     printerAudio.reloadStaticData()
                     return
                 }
-                val finished = updatePrinter()
-                val strip = getPrinterStrip()
+                val finished = core.updatePrinter()
+                val strip = core.getPrinterStrip()
                 if (strip.isEmpty()) {
                     stop = true
                     return
@@ -1573,8 +1720,8 @@ class GLActivity : BaseActivity(), SensorEventListener {
             printerAudio.notificationMarkerPosition = PRINTER_UPDATE_SAMPLES
             printerAudio.play()
         } else {
-            var finished = updatePrinter()
-            var strip = getPrinterStrip()
+            var finished = core.updatePrinter()
+            var strip = core.getPrinterStrip()
             while (strip.isNotEmpty()) {
                 val oldSize = printerByteArray.size
                 printerByteArray = printerByteArray.copyOf(oldSize + strip.size)
@@ -1584,8 +1731,8 @@ class GLActivity : BaseActivity(), SensorEventListener {
                 if (finished) {
                     break
                 } else {
-                    finished = updatePrinter()
-                    strip = getPrinterStrip()
+                    finished = core.updatePrinter()
+                    strip = core.getPrinterStrip()
                 }
             }
         }
@@ -1600,16 +1747,14 @@ class GLActivity : BaseActivity(), SensorEventListener {
             return true
         }
     }
-
-    companion object {
-        init {
-            System.loadLibrary("gbcc")
-        }
-    }
 }
 
 class MyGLSurfaceView : GLSurfaceView {
     private var renderer: MyGLRenderer? = null
+    private var core: EmulatorCore? = null
+    private var aspectWidth: Int = 160
+    private var aspectHeight: Int = 144
+    private var refreshRate: Float = 59.7275f
 
     constructor(context: Context) : super(context) {
         setup()
@@ -1620,8 +1765,8 @@ class MyGLSurfaceView : GLSurfaceView {
     }
 
     private fun setup() {
-        setMeasuredDimension(160, 144)
-        layoutParams = ViewGroup.LayoutParams(160, 144)
+        setMeasuredDimension(aspectWidth, aspectHeight)
+        layoutParams = ViewGroup.LayoutParams(aspectWidth, aspectHeight)
     }
 
     init {
@@ -1636,12 +1781,21 @@ class MyGLSurfaceView : GLSurfaceView {
         }
     }
 
+    fun bindCore(core: EmulatorCore) {
+        this.core = core
+        aspectWidth = core.system.width
+        aspectHeight = core.system.height
+        refreshRate = core.system.refreshHz
+        renderer?.core = core
+        requestLayout()
+    }
+
     override fun surfaceCreated(holder: SurfaceHolder) {
         super.surfaceCreated(holder)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // Limit frame rate on devices with >60Hz screens
-            holder.surface.setFrameRate(59.7275f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
+            holder.surface.setFrameRate(refreshRate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
         }
     }
 
@@ -1653,60 +1807,66 @@ class MyGLSurfaceView : GLSurfaceView {
 
         var width = 0
         var height = 0
-        val scaleX = widthSize / 160
-        val scaleY = heightSize / 144
 
-        when(widthMode) {
+        when (widthMode) {
             MeasureSpec.EXACTLY -> width = widthSize
             MeasureSpec.AT_MOST -> Unit
-            MeasureSpec.UNSPECIFIED -> width = 160
+            MeasureSpec.UNSPECIFIED -> width = aspectWidth
         }
 
-        when(heightMode) {
+        when (heightMode) {
             MeasureSpec.EXACTLY -> height = heightSize
             MeasureSpec.AT_MOST -> Unit
-            MeasureSpec.UNSPECIFIED -> height = 144
+            MeasureSpec.UNSPECIFIED -> height = aspectHeight
         }
 
         if (width == 0 && height == 0) {
-            val scale = min(scaleX, scaleY)
-            width = 160 * scale
-            height = 144 * scale
+            if (aspectWidth == 160 && aspectHeight == 144) {
+                val scale = min(widthSize / aspectWidth, heightSize / aspectHeight)
+                if (scale > 0) {
+                    width = aspectWidth * scale
+                    height = aspectHeight * scale
+                } else {
+                    val fScale = min(widthSize.toFloat() / aspectWidth, heightSize.toFloat() / aspectHeight)
+                    width = (aspectWidth * fScale).toInt()
+                    height = (aspectHeight * fScale).toInt()
+                }
+            } else {
+                val fScale = min(widthSize.toFloat() / aspectWidth, heightSize.toFloat() / aspectHeight)
+                width = (aspectWidth * fScale).toInt()
+                height = (aspectHeight * fScale).toInt()
+            }
         } else if (width == 0) {
-            width = (height * 160) / 144
+            width = (height * aspectWidth) / aspectHeight
         } else if (height == 0) {
-            height = (width * 144) / 160
+            height = (width * aspectHeight) / aspectWidth
         }
 
         setMeasuredDimension(width, height)
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        destroyWindow()
+        core?.destroyWindow()
         super.surfaceDestroyed(holder)
     }
-
-    private external fun destroyWindow()
 }
 
 class MyGLRenderer : GLSurfaceView.Renderer {
+    @Volatile
+    var core: EmulatorCore? = null
 
     override fun onSurfaceCreated(unused: GL10, config: EGLConfig) {
-        initWindow()
+        core?.initWindow()
     }
 
     override fun onDrawFrame(unused: GL10) {
-        updateWindow()
+        core?.updateWindow()
     }
 
     override fun onSurfaceChanged(unused: GL10, width: Int, height: Int) {
         GLES30.glViewport(0, 0, width, height)
-        resizeWindow(width, height)
+        core?.resizeWindow(width, height)
     }
-
-    private external fun initWindow()
-    private external fun updateWindow()
-    private external fun resizeWindow(width: Int, height: Int)
 }
 
 class PrinterDrawable(byteArray: ByteArray, private val landscape: Boolean) : Drawable() {

@@ -20,16 +20,33 @@ data class RommPlatform(
 ) {
     fun isGameBoyFamily(): Boolean {
         val slugs = setOf(
-            "gb", "gbc", "sgb", "gameboy", "game-boy",
-            "game-boy-color", "gameboy-color", "super-game-boy", "super-gameboy"
+            "gb", "gbc", "sgb", "gba", "gameboy", "game-boy",
+            "game-boy-color", "gameboy-color", "super-game-boy", "super-gameboy",
+            "game-boy-advance", "gameboy-advance", "gba-sp"
         )
         if (slug.lowercase() in slugs || fsSlug.lowercase() in slugs) {
             return true
         }
         val lowerName = (displayName.ifBlank { name }).lowercase()
-        return lowerName.contains("game boy") && !lowerName.contains("advance")
+        return lowerName.contains("game boy") || lowerName.contains("gameboy")
+    }
+
+    fun isGba(): Boolean {
+        val gbaSlugs = setOf("gba", "game-boy-advance", "gameboy-advance", "gba-sp")
+        if (slug.lowercase() in gbaSlugs || fsSlug.lowercase() in gbaSlugs) {
+            return true
+        }
+        val lowerName = (displayName.ifBlank { name }).lowercase()
+        return lowerName.contains("game boy advance") || lowerName.contains("gameboy advance")
     }
 }
+
+private val SUPPORTED_ROM_REGEX = Regex(".*\\.(gbc?|gba)", RegexOption.IGNORE_CASE)
+
+fun isSupportedRomFileName(name: String): Boolean = name.matches(SUPPORTED_ROM_REGEX)
+
+fun isGbaFileName(name: String): Boolean = name.endsWith(".gba", ignoreCase = true)
+
 
 data class RommRom(
     val id: Int,

@@ -192,7 +192,7 @@ class RommBrowserActivity : BaseActivity() {
             for (p in gbPlatforms) {
                 addChip("${p.displayName} (${p.romCount})", listOf(p.id), false)
             }
-            // Only GB / GBC / SGB platforms are supported by GBCC
+            // GB / GBC / SGB / GBA platforms are supported
         } else {
             addChip(getString(R.string.romm_filter_all), emptyList(), true)
         }
@@ -413,9 +413,12 @@ class RommBrowserActivity : BaseActivity() {
         }
         val direct = findFileInBaseDir(rom.fsName)
         if (direct != null) return direct
+        val gba = findFileInBaseDir("${rom.fsNameNoExt}.gba")
+        if (gba != null) return gba
         val gbc = findFileInBaseDir("${rom.fsNameNoExt}.gbc")
         if (gbc != null) return gbc
         return findFileInBaseDir("${rom.fsNameNoExt}.gb")
+
     }
 
     private fun findFileInBaseDir(fileName: String): File? {

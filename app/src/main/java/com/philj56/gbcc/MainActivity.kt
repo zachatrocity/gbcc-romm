@@ -134,22 +134,27 @@ class MainActivity : BaseActivity() {
         // Check if the version has changed since last launch, and perform some setup if so
         Thread {
             val lastLaunchVersion = filesDir.resolve("lastLaunchVersion")
-            if (!lastLaunchVersion.exists()
+            val versionChanged = !lastLaunchVersion.exists()
                 || !lastLaunchVersion.readText().startsWith("${BuildConfig.VERSION_CODE}")
-            ) {
+            if (versionChanged) {
                 lastLaunchVersion.createNewFile()
                 lastLaunchVersion.writeText("${BuildConfig.VERSION_CODE}\n")
 
                 baseDir.resolve("Tutorial.gbc").outputStream().use {
                     assets.open("Tutorial.gbc").copyTo(it)
                 }
-                assets.list("shaders")?.forEach { shader ->
-                    File("$filesDir/shaders").mkdirs()
+            }
+            val shadersDir = File("$filesDir/shaders")
+            shadersDir.mkdirs()
+            assets.list("shaders")?.forEach { shader ->
+                val file = File(shadersDir, shader)
+                if (versionChanged || !file.exists()) {
                     assets.open("shaders/$shader").use { iStream ->
-                        val file = File("$filesDir/shaders/$shader")
                         FileOutputStream(file).use { iStream.copyTo(it) }
                     }
                 }
+            }
+            if (versionChanged) {
                 runOnUiThread { updateFiles() }
             }
         }.start()
@@ -199,7 +204,7 @@ class MainActivity : BaseActivity() {
 
     private fun updateFiles() {
         val unsorted = currentDir.listFiles { file ->
-            file.name.matches(Regex(".*\\.gbc?")) or file.isDirectory
+            file.name.matches(Regex(".*\\.(gbc?|gba)", RegexOption.IGNORE_CASE)) or file.isDirectory
         }
         files = unsorted?.sortedWith(
             compareBy(
@@ -405,6 +410,10 @@ class MainActivity : BaseActivity() {
 
     private fun showRomActionsDialog(file: File) {
         val binding = DialogRomActionsBinding.inflate(layoutInflater)
+        if (file.extension.equals("gba", ignoreCase = true)) {
+            binding.buttonEditCheats.visibility = View.GONE
+            binding.buttonMultiplayer.visibility = View.GONE
+        }
         val dialog = MaterialAlertDialogBuilder(this)
             .setView(binding.root)
             .setOnCancelListener { clearSelection() }
@@ -451,10 +460,10 @@ class MainActivity : BaseActivity() {
             if (!ShortcutManagerCompat.isRequestPinShortcutSupported(this)) {
                 return@setOnClickListener
             }
-            val iconResource = if (file.extension == "gbc") {
-                R.drawable.ic_game_shortcut_gbc
-            } else {
-                R.drawable.ic_game_shortcut_dmg
+            val iconResource = when (file.extension.lowercase()) {
+                "gba" -> R.drawable.ic_game_shortcut_gba
+                "gbc" -> R.drawable.ic_game_shortcut_gbc
+                else -> R.drawable.ic_game_shortcut_dmg
             }
             val icon =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -604,7 +613,7 @@ class MainActivity : BaseActivity() {
 
     private fun importFile(uri: Uri) {
         fun doCopy(input: InputStream, name: String) {
-            val dir = if (name.endsWith("sav")) {
+            val dir = if (name.endsWith("sav", ignoreCase = true)) {
                 filesDir.resolve(SAVE_DIR).resolve(IMPORTED_SAVE_SUBDIR)
             } else {
                 currentDir
@@ -625,7 +634,7 @@ class MainActivity : BaseActivity() {
                 }.use { zip ->
                     var entry = zip.nextEntry
                     while (entry != null) {
-                        if (entry.name.matches(Regex(".*\\.(gbc?|sav|s[0-9])"))) {
+                        if (entry.name.matches(Regex(".*\\.(gbc?|gba|sav|s[0-9])", RegexOption.IGNORE_CASE))) {
                             doCopy(zip, entry.name)
                         }
                         entry = zip.nextEntry
@@ -662,7 +671,7 @@ class MainActivity : BaseActivity() {
                     ).show()
                 }
             }
-            name.matches(Regex(".*\\.(gbc?|sav|s[0-9])")) -> {
+            name.matches(Regex(".*\\.(gbc?|gba|sav|s[0-9])", RegexOption.IGNORE_CASE)) -> {
                 val iStream =
                     try {
                         contentResolver.openInputStream(uri)
