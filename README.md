@@ -30,7 +30,28 @@
 
 > **About this fork**
 >
-> **GBCC RomM** is a fork of [**gbcc-android**](https://github.com/philj56/gbcc-android) by **Philip Jones (`philj56`)**, pairing the original [**GBCC**](https://gbcc.github.io) Game Boy / Game Boy Color emulator with [**mGBA**](https://mgba.io) (by **Jeffrey/Vicki Pfau (`endrift`)** & contributors) for Game Boy Advance, and rebuilding the library experience around **first-class [RomM](https://romm.app) support** — browse, download, view box art & rich metadata, and sync `.sav` files straight from your self-hosted RomM server.
+> **GBCC RomM** is a fork of [**gbcc-android**](https://github.com/philj56/gbcc-android) by **Philip Jones (`philj56`)**, pairing the original [**GBCC**](https://gbcc.github.io) Game Boy / Game Boy Color emulator with [**mGBA**](https://mgba.io) (by **Vicki Pfau (`endrift`)** & contributors) for Game Boy Advance, and rebuilding the library experience around **first-class [RomM](https://romm.app) support** — browse, download, view box art & rich metadata, and sync `.sav` files straight from your self-hosted RomM server.
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center" width="50%">
+        <img src="docs/screenshots/library.png" alt="Local ROM library with RomM box art and metadata" width="270"/><br/>
+        <sub><b>Local Library</b> · RomM box art, ratings &amp; metadata</sub>
+      </td>
+      <td align="center" width="50%">
+        <img src="docs/screenshots/gbc-portrait.png" alt="Game Boy Color portrait layout with pixel shader" width="270"/><br/>
+        <sub><b>Game Boy Color</b> · Portrait skin &amp; LCD subpixel shader</sub>
+      </td>
+    </tr>
+    <tr>
+      <td align="center" colspan="2">
+        <img src="docs/screenshots/gba-landscape.png" alt="Game Boy Advance landscape layout with L/R shoulder buttons" width="560"/><br/>
+        <sub><b>Game Boy Advance</b> · Landscape Indigo skin with L/R shoulder buttons</sub>
+      </td>
+    </tr>
+  </table>
+</div>
 
 ---
 
@@ -87,7 +108,7 @@ GBCC RomM stands on the shoulders of outstanding open-source work:
 | Project | Author(s) | Role in GBCC RomM | License |
 | :--- | :--- | :--- | :--- |
 | [**GBCC**](https://github.com/philj56/gbcc) & [**gbcc-android**](https://github.com/philj56/gbcc-android) | **Philip Jones** ([`@philj56`](https://github.com/philj56)) | Original Android app, UI/shaders, and Game Boy / Game Boy Color emulation core | MIT |
-| [**mGBA**](https://github.com/mgba-emu/mgba) | **Jeffrey / Vicki Pfau** ([`@endrift`](https://github.com/endrift)) & [contributors](https://github.com/mgba-emu/mgba/graphs/contributors) | Game Boy Advance emulation core (`0.10.5`) | MPL-2.0 |
+| [**mGBA**](https://github.com/mgba-emu/mgba) | **Vicki Pfau** ([`@endrift`](https://github.com/endrift)) & [contributors](https://github.com/mgba-emu/mgba/graphs/contributors) | Game Boy Advance emulation core (`0.10.5`) | MPL-2.0 (includes `blip_buf`, LGPL-2.1) |
 | [**RomM**](https://github.com/rommapp/romm) | **The RomM Team** ([`@rommapp`](https://github.com/rommapp)) | Self-hosted ROM manager, metadata & save sync API | AGPL-3.0 |
 | **Libraries & Assets** | Square ([OkHttp](https://square.github.io/okhttp/)), Apache ([Commons Compress](https://commons.apache.org/proper/commons-compress/)), Google ([Material Components](https://github.com/material-components/material-components-android) & Material Icons), `king benis` (`artwiz lemon` tileset font) | Networking, `.7z` extraction, UI components & icons | Apache-2.0 / MIT |
 
@@ -112,6 +133,6 @@ Release APKs are signed automatically in GitHub Actions using the repository's r
 ## License
 
 - **GBCC RomM** and the upstream **GBCC / gbcc-android** codebase are licensed under the [**MIT License**](LICENSE).
-- The bundled **mGBA** core (`app/libs/mgba`) is licensed under the [**Mozilla Public License 2.0 (MPL-2.0)**](app/libs/mgba/LICENSE).
+- The bundled **mGBA** core (`app/libs/mgba`) is licensed under the [**Mozilla Public License 2.0 (MPL-2.0)**](app/libs/mgba/LICENSE), and includes `blip_buf` under [**LGPL-2.1**](app/libs/mgba/src/third-party/blip_buf/license.txt).
 
-*Game Boy, Game Boy Color, and Game Boy Advance are trademarks of Nintendo Co., Ltd. This project is not affiliated with or endorsed by Nintendo.*
+*Game Boy, Game Boy Color, and Game Boy Advance are trademarks of Nintendo Co., Ltd. This project is an independent, unofficial client and is not affiliated with or endorsed by RomM or Nintendo. No ROMs or BIOS files are included; supply your own legally backed-up games.*

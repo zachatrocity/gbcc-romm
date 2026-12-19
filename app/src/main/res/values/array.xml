@@ -145,18 +145,24 @@
 
     <string-array name="license_names_array">
         <item>AndroidX</item>
+        <item>Apache Commons Compress</item>
+        <item>blip_buf (via mGBA)</item>
         <item>GBCC</item>
         <item>Material Components for Android</item>
         <item>Material Design Icons</item>
         <item>mGBA</item>
+        <item>OkHttp</item>
     </string-array>
 
     <string-array name="license_values_array">
         <item>apache-2.0</item>
+        <item>apache-2.0</item>
+        <item>lgpl-2.1</item>
         <item>gbcc</item>
         <item>apache-2.0</item>
         <item>material-design-icons</item>
         <item>mpl-2.0</item>
+        <item>apache-2.0</item>
     </string-array>
 
 
