@@ -131,23 +131,49 @@ class RommClient(private val config: RommConfig) {
         query: String,
         platformIds: List<Int> = emptyList(),
         limit: Int = 50,
-        offset: Int = 0
+        offset: Int = 0,
+        orderBy: String = "name",
+        orderDir: String = "asc",
+        genres: List<String> = emptyList(),
+        regions: List<String> = emptyList()
     ): RommRomsPage {
-        val urlBuilder = baseUrl.newBuilder()
-            .addPathSegments("api/roms")
-            .addQueryParameter("limit", limit.toString())
-            .addQueryParameter("offset", offset.toString())
-            .addQueryParameter("order_by", "name")
-            .addQueryParameter("order_dir", "asc")
+        fun buildRequestUrl(effectiveOrderBy: String, effectiveOrderDir: String): HttpUrl {
+            val urlBuilder = baseUrl.newBuilder()
+                .addPathSegments("api/roms")
+                .addQueryParameter("limit", limit.toString())
+                .addQueryParameter("offset", offset.toString())
+                .addQueryParameter("order_by", effectiveOrderBy)
+                .addQueryParameter("order_dir", effectiveOrderDir)
 
-        if (query.isNotBlank()) {
-            urlBuilder.addQueryParameter("search_term", query.trim())
-        }
-        for (pid in platformIds) {
-            urlBuilder.addQueryParameter("platform_ids", pid.toString())
+            if (query.isNotBlank()) {
+                urlBuilder.addQueryParameter("search_term", query.trim())
+            }
+            for (pid in platformIds) {
+                urlBuilder.addQueryParameter("platform_ids", pid.toString())
+            }
+            for (genre in genres) {
+                if (genre.isNotBlank()) {
+                    urlBuilder.addQueryParameter("genres", genre)
+                }
+            }
+            for (region in regions) {
+                if (region.isNotBlank()) {
+                    urlBuilder.addQueryParameter("regions", region)
+                }
+            }
+            return urlBuilder.build()
         }
 
-        val body = executeJson(newRequestBuilder(urlBuilder.build()).get().build()).trim()
+        val body = try {
+            executeJson(newRequestBuilder(buildRequestUrl(orderBy, orderDir)).get().build()).trim()
+        } catch (e: RommApiException) {
+            // Older RomM versions may not support metadata order_by columns; retry with name sort.
+            if (e.code == 422 && orderBy != "name") {
+                executeJson(newRequestBuilder(buildRequestUrl("name", "asc")).get().build()).trim()
+            } else {
+                throw e
+            }
+        }
         return if (body.startsWith("[")) {
             val arr = JSONArray(body)
             val items = parseRomArray(arr)
@@ -162,6 +188,12 @@ class RommClient(private val config: RommConfig) {
                 offset = obj.optInt("offset", offset)
             )
         }
+    }
+
+    fun getRom(romId: Int): RommRom {
+        val url = baseUrl.newBuilder().addPathSegments("api/roms/$romId").build()
+        val body = executeJson(newRequestBuilder(url).get().build())
+        return parseRom(JSONObject(body))
     }
 
     fun findRomByHash(md5: String? = null, sha1: String? = null, crc32: String? = null): RommRom? {
@@ -349,20 +381,36 @@ class RommClient(private val config: RommConfig) {
     }
 
     fun fetchCoverBytes(coverUrl: String): ByteArray? {
-        val resolved: HttpUrl = if (coverUrl.startsWith("http://", true) || coverUrl.startsWith("https://", true)) {
-            coverUrl.toHttpUrlOrNull() ?: return null
-        } else {
-            val trimmed = coverUrl.trimStart('/')
-            baseUrl.newBuilder().addPathSegments(trimmed).build()
-        }
+        val resolved = resolveCoverUrl(baseUrl, coverUrl) ?: return null
         return try {
-            val req = newRequestBuilder(resolved).header("Accept", "image/*").get().build()
-            http.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) null else resp.body?.bytes()
+            val builder = Request.Builder()
+                .url(resolved)
+                .header("Accept", "image/*")
+                .header("User-Agent", "gbcc-romm/1.0")
+            if (isSameOrigin(baseUrl, resolved)) {
+                authHeaderValue()?.let { builder.header("Authorization", it) }
+            }
+            http.newCall(builder.get().build()).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val contentType = resp.header("Content-Type")?.lowercase(Locale.ROOT).orEmpty()
+                if (contentType.startsWith("text/") || contentType.contains("json") || contentType.contains("html")) {
+                    return null
+                }
+                resp.body?.bytes()?.takeIf { it.isNotEmpty() }
             }
         } catch (_: Exception) {
             null
         }
+    }
+
+    fun fetchCoverBytes(coverUrls: List<String>): ByteArray? {
+        for (url in coverUrls) {
+            val bytes = fetchCoverBytes(url)
+            if (bytes != null && bytes.isNotEmpty()) {
+                return bytes
+            }
+        }
+        return null
     }
 
     private fun parseRomArray(arr: JSONArray): List<RommRom> {
@@ -374,37 +422,7 @@ class RommClient(private val config: RommConfig) {
         return out
     }
 
-    private fun parseRom(o: JSONObject): RommRom {
-        val fsName = o.optString("fs_name", "")
-        val fsNameNoExt = o.optString("fs_name_no_ext", "").ifBlank {
-            fsName.substringBeforeLast('.')
-        }
-        val name = o.optString("name", "").ifBlank { fsNameNoExt.ifBlank { fsName } }
-        val cover = o.optString("path_cover_small", "").ifBlank {
-            o.optString("url_cover", "").ifBlank {
-                o.optString("path_cover_large", "")
-            }
-        }.ifBlank { null }
-        return RommRom(
-            id = o.optInt("id"),
-            name = name,
-            fsName = fsName,
-            fsNameNoExt = fsNameNoExt,
-            fsExtension = o.optString("fs_extension", ""),
-            fsSizeBytes = o.optLong("fs_size_bytes", 0L),
-            platformId = o.optInt("platform_id", 0),
-            platformSlug = o.optString("platform_slug", o.optString("platform_fs_slug", "")),
-            platformDisplayName = o.optString("platform_display_name", "").ifBlank {
-                o.optString("platform_custom_name", "").ifBlank {
-                    o.optString("platform_slug", "")
-                }
-            },
-            coverUrl = cover,
-            crcHash = o.optString("crc_hash", "").ifBlank { null },
-            md5Hash = o.optString("md5_hash", "").ifBlank { null },
-            sha1Hash = o.optString("sha1_hash", "").ifBlank { null }
-        )
-    }
+    private fun parseRom(o: JSONObject): RommRom = parseRomJson(o)
 
     private fun parseSave(o: JSONObject): RommSave {
         return RommSave(
@@ -442,7 +460,185 @@ class RommClient(private val config: RommConfig) {
     }
 
     companion object {
+        private fun parseStringList(arr: JSONArray?): List<String> {
+            if (arr == null) return emptyList()
+            val out = LinkedHashSet<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.opt(i) ?: continue
+                val text = when (item) {
+                    is String -> item.trim()
+                    is JSONObject -> item.optString("name", "").trim()
+                    else -> item.toString().trim()
+                }
+                if (text.isNotEmpty() && !text.equals("null", ignoreCase = true)) {
+                    out.add(text)
+                }
+            }
+            return out.toList()
+        }
+
+        private fun optNullableString(o: JSONObject?, key: String): String? {
+            if (o == null || !o.has(key) || o.isNull(key)) return null
+            return o.optString(key, "").trim().ifBlank { null }
+        }
+
+        private fun optNullableLong(o: JSONObject?, key: String): Long? {
+            if (o == null || !o.has(key) || o.isNull(key)) return null
+            val raw = o.opt(key)
+            return when (raw) {
+                is Number -> raw.toLong()
+                is String -> raw.trim().toLongOrNull()
+                else -> null
+            }
+        }
+
+        private fun optNullableDouble(o: JSONObject?, key: String): Double? {
+            if (o == null || !o.has(key) || o.isNull(key)) return null
+            val raw = o.opt(key)
+            val d = when (raw) {
+                is Number -> raw.toDouble()
+                is String -> raw.trim().toDoubleOrNull()
+                else -> null
+            }
+            return d?.takeIf { !it.isNaN() && it > 0.0 }
+        }
+
+        internal fun isSameOrigin(baseUrl: HttpUrl, target: HttpUrl): Boolean {
+            return baseUrl.host.equals(target.host, ignoreCase = true) && baseUrl.port == target.port
+        }
+
+        internal fun resolveCoverUrl(baseUrl: HttpUrl, rawCoverUrl: String): HttpUrl? {
+            val trimmed = rawCoverUrl.trim()
+            if (trimmed.isEmpty()) return null
+            if (trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true)
+            ) {
+                return trimmed.toHttpUrlOrNull() ?: trimmed.replace(" ", "%20").toHttpUrlOrNull()
+            }
+            if (trimmed.startsWith("//")) {
+                val withScheme = "${baseUrl.scheme}:$trimmed"
+                return withScheme.toHttpUrlOrNull() ?: withScheme.replace(" ", "%20").toHttpUrlOrNull()
+            }
+            val basePrefix = baseUrl.encodedPath.trimEnd('/')
+            val relativeTarget = if (trimmed.startsWith("/")) {
+                if (basePrefix.isNotEmpty() && !trimmed.startsWith("$basePrefix/")) {
+                    "$basePrefix$trimmed"
+                } else {
+                    trimmed
+                }
+            } else {
+                trimmed
+            }
+            return baseUrl.resolve(relativeTarget)
+                ?: baseUrl.resolve(relativeTarget.replace(" ", "%20"))
+        }
+
+        internal fun parseRomJson(o: JSONObject): RommRom {
+            val fsName = o.optString("fs_name", "")
+            val fsNameNoExt = o.optString("fs_name_no_ext", "").ifBlank {
+                fsName.substringBeforeLast('.')
+            }
+            val name = optNullableString(o, "name") ?: fsNameNoExt.ifBlank { fsName }
+            val pathCoverSmall = optNullableString(o, "path_cover_small")
+            val pathCoverLarge = optNullableString(o, "path_cover_large")
+            val urlCover = optNullableString(o, "url_cover")
+            val smallCover = pathCoverSmall ?: urlCover ?: pathCoverLarge
+            val largeCover = pathCoverLarge ?: urlCover ?: smallCover
+
+            val metaObj = o.optJSONObject("metadatum")
+            val igdbObj = o.optJSONObject("igdb_metadata")
+            val mobyObj = o.optJSONObject("moby_metadata")
+            val ssObj = o.optJSONObject("ss_metadata")
+
+            fun firstNonEmptyList(vararg candidates: List<String>): List<String> {
+                return candidates.firstOrNull { it.isNotEmpty() } ?: emptyList()
+            }
+
+            val genres = firstNonEmptyList(
+                parseStringList(metaObj?.optJSONArray("genres")),
+                parseStringList(igdbObj?.optJSONArray("genres")),
+                parseStringList(mobyObj?.optJSONArray("genres")),
+                parseStringList(ssObj?.optJSONArray("genres"))
+            )
+            val franchises = firstNonEmptyList(
+                parseStringList(metaObj?.optJSONArray("franchises")),
+                parseStringList(igdbObj?.optJSONArray("franchises")),
+                parseStringList(ssObj?.optJSONArray("franchises"))
+            )
+            val companies = firstNonEmptyList(
+                parseStringList(metaObj?.optJSONArray("companies")),
+                parseStringList(igdbObj?.optJSONArray("companies")),
+                parseStringList(mobyObj?.optJSONArray("companies")),
+                parseStringList(ssObj?.optJSONArray("companies"))
+            )
+            val developers = parseStringList(metaObj?.optJSONArray("developers"))
+            val publishers = parseStringList(metaObj?.optJSONArray("publishers"))
+            val gameModes = firstNonEmptyList(
+                parseStringList(metaObj?.optJSONArray("game_modes")),
+                parseStringList(igdbObj?.optJSONArray("game_modes")),
+                parseStringList(ssObj?.optJSONArray("game_modes"))
+            )
+            val ageRatings = firstNonEmptyList(
+                parseStringList(metaObj?.optJSONArray("age_ratings")),
+                parseStringList(igdbObj?.optJSONArray("age_ratings"))
+            )
+            val regions = parseStringList(o.optJSONArray("regions"))
+            val languages = parseStringList(o.optJSONArray("languages"))
+            val revision = optNullableString(o, "revision")
+            val summary = optNullableString(o, "summary")
+            val releaseDateMs = RommMetadata.normalizeReleaseDateMs(
+                optNullableLong(metaObj, "first_release_date")
+                    ?: optNullableLong(igdbObj, "first_release_date")
+                    ?: optNullableLong(ssObj, "first_release_date")
+            )
+            val averageRating = optNullableDouble(metaObj, "average_rating")
+                ?: optNullableDouble(igdbObj, "total_rating")
+                ?: optNullableDouble(mobyObj, "moby_score")
+                ?: optNullableDouble(ssObj, "ss_score")
+
+            val metadata = RommMetadata(
+                summary = summary,
+                genres = genres,
+                franchises = franchises,
+                companies = companies,
+                developers = developers,
+                publishers = publishers,
+                gameModes = gameModes,
+                ageRatings = ageRatings,
+                regions = regions,
+                languages = languages,
+                revision = revision,
+                firstReleaseDateMs = releaseDateMs,
+                averageRating = averageRating,
+                coverUrl = smallCover,
+                largeCoverUrl = largeCover,
+                remoteCoverUrl = urlCover,
+                isIdentified = o.optBoolean("is_identified", false)
+            )
+
+            return RommRom(
+                id = o.optInt("id"),
+                name = name,
+                fsName = fsName,
+                fsNameNoExt = fsNameNoExt,
+                fsExtension = o.optString("fs_extension", ""),
+                fsSizeBytes = o.optLong("fs_size_bytes", 0L),
+                platformId = o.optInt("platform_id", 0),
+                platformSlug = o.optString("platform_slug", o.optString("platform_fs_slug", "")),
+                platformDisplayName = optNullableString(o, "platform_display_name")
+                    ?: optNullableString(o, "platform_custom_name")
+                    ?: o.optString("platform_slug", ""),
+                coverUrl = smallCover,
+                crcHash = optNullableString(o, "crc_hash"),
+                md5Hash = optNullableString(o, "md5_hash"),
+                sha1Hash = optNullableString(o, "sha1_hash"),
+                largeCoverUrl = largeCover,
+                metadata = metadata
+            )
+        }
+
         internal fun extractRomFromSevenZip(archiveFile: File, destDir: File): File {
+
             SevenZFile(archiveFile).use { sevenZ ->
                 var entry = sevenZ.nextEntry
                 while (entry != null) {

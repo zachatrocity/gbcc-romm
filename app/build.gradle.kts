@@ -28,7 +28,7 @@ android {
 		minSdk = 21
 		targetSdk = 33
 		versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 100
-		versionName = (project.findProperty("versionName") as String?) ?: "0.2.0"
+		versionName = (project.findProperty("versionName") as String?) ?: "0.3.0"
 
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		externalNativeBuild {
@@ -111,6 +111,7 @@ dependencies {
 		}
 	}
 	testImplementation("junit:junit:4.13.2")
+	testImplementation("org.json:json:20240303")
 	androidTestImplementation("androidx.test:runner:1.5.2")
 	androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")
 }

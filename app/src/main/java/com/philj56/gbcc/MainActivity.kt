@@ -19,6 +19,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.Log
 import android.util.TypedValue
 import android.view.MenuItem
@@ -43,10 +45,15 @@ import com.philj56.gbcc.databinding.DialogDirectoryActionsBinding
 import com.philj56.gbcc.databinding.DialogRomActionsBinding
 import com.philj56.gbcc.main.*
 import com.philj56.gbcc.romm.RommBrowserActivity
+import com.philj56.gbcc.romm.RommCoverCache
+import com.philj56.gbcc.romm.RommGameDetailDialog
+import com.philj56.gbcc.romm.RommMapping
 import com.philj56.gbcc.romm.RommMappingStore
 import com.philj56.gbcc.romm.RommPrefs
 import com.philj56.gbcc.romm.RommSaveSyncDialog
+import com.philj56.gbcc.romm.RommSaveSyncManager
 import com.philj56.gbcc.romm.RommSettingsActivity
+import java.util.concurrent.Executors
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -75,12 +82,18 @@ class MainActivity : BaseActivity() {
     private lateinit var currentDir: File
     private lateinit var baseDir: File
     private lateinit var binding: ActivityMainBinding
+    private lateinit var mappingStore: RommMappingStore
+    private lateinit var coverCache: RommCoverCache
+    private val metadataExecutor = Executors.newSingleThreadExecutor()
+    private var localSearchQuery: String = ""
+    private var hydratedMappingsOnce: Boolean = false
 
     private var timeBackPressed: Long = 0
 
     private val fileAdapter = FileAdapter(
         onClick = { file, view -> onListItemClick(file, view) },
-        onLongClick = { file, view -> onListItemLongClick(file, view) }
+        onLongClick = { file, view -> onListItemLongClick(file, view) },
+        onInfoClick = { file, mapping -> showLocalRomDetails(file, mapping) }
     )
     private val pathAdapter = PathAdapter(
         onClick = { file -> onPathItemClick(file) }
@@ -110,8 +123,19 @@ class MainActivity : BaseActivity() {
         onBackPressedDispatcher.addCallback { backPress() }
         baseDir = getExternalFilesDir(null) ?: filesDir
         currentDir = baseDir
+        mappingStore = RommMappingStore(this)
+        coverCache = RommCoverCache(this)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
+        binding.editLocalSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                localSearchQuery = s?.toString().orEmpty().trim()
+                updateFiles()
+            }
+        })
 
         // Set up the toolbars
         binding.mainToolbar.setOnMenuItemClickListener { item -> onMenuItemClick(item) }
@@ -174,6 +198,13 @@ class MainActivity : BaseActivity() {
         super.onResume()
         delegate.applyDayNight()
         updateFiles()
+        hydrateExistingMappingsIfNeeded()
+    }
+
+    override fun onDestroy() {
+        fileAdapter.shutdown()
+        metadataExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     override fun onContentChanged() {
@@ -185,11 +216,13 @@ class MainActivity : BaseActivity() {
         TransitionManager.beginDelayedTransition(binding.mainLayout, toolbarTransition)
         binding.fileAppBarLayout.visibility = View.VISIBLE
         binding.mainAppBarLayout.visibility = View.INVISIBLE
+        fileAdapter.notifyDataSetChanged()
     }
 
     private fun clearSelection() {
         selectionMode = SelectionMode.NORMAL
-        if (fileAdapter.selected.isNotEmpty()) {
+        val hadSelection = fileAdapter.selected.isNotEmpty()
+        if (hadSelection) {
             fileAdapter.selected.clear()
             binding.fileList.forEach { view ->
                 view.isActivated = false
@@ -200,19 +233,168 @@ class MainActivity : BaseActivity() {
         binding.mainAppBarLayout.visibility = View.VISIBLE
         binding.fileAppBarLayout.visibility = View.INVISIBLE
         binding.moveAppBarLayout.visibility = View.INVISIBLE
+        if (hadSelection) {
+            fileAdapter.notifyDataSetChanged()
+        }
     }
 
     private fun updateFiles() {
+        val mappings = mappingStore.allByLowerFileName()
+        fileAdapter.updateMetadata(mappings, coverCache)
+
+        val query = localSearchQuery
         val unsorted = currentDir.listFiles { file ->
             file.name.matches(Regex(".*\\.(gbc?|gba)", RegexOption.IGNORE_CASE)) or file.isDirectory
         }
-        files = unsorted?.sortedWith(
+        val filtered = unsorted?.filter { file ->
+            if (query.isBlank()) {
+                true
+            } else if (file.isDirectory) {
+                file.name.contains(query, ignoreCase = true)
+            } else {
+                val mapping = mappings[file.name.lowercase()]
+                file.nameWithoutExtension.contains(query, ignoreCase = true) ||
+                    (mapping?.matchesLocalSearch(query) == true)
+            }
+        }
+        files = filtered?.sortedWith(
             compareBy(
                 { !it.isDirectory },
-                { it.name.lowercase() }
+                { file ->
+                    if (file.isDirectory) file.name.lowercase()
+                    else (mappings[file.name.lowercase()]?.romName?.ifBlank { null } ?: file.nameWithoutExtension).lowercase()
+                }
             )
         )?.toCollection(ArrayList()) ?: ArrayList()
         fileAdapter.submitList(files)
+    }
+
+    private fun hydrateExistingMappingsIfNeeded() {
+        if (hydratedMappingsOnce || !RommPrefs.isConfigured(this)) return
+        val unhydrated = mappingStore.all().filter { m ->
+            val needsMetadata = m.metadata == null || m.metadataUpdatedAtMs == 0L
+            val hasCoverFile = m.coverFileName != null && coverCache.getCoverFile(m.coverFileName) != null
+            val needsCover = !hasCoverFile && m.metadata?.coverCandidates()?.isNotEmpty() == true
+            needsMetadata || needsCover
+        }
+        if (unhydrated.isEmpty()) {
+            hydratedMappingsOnce = true
+            return
+        }
+        hydratedMappingsOnce = true
+        metadataExecutor.execute {
+            val syncMgr = RommSaveSyncManager(this)
+            var changed = false
+            for (mapping in unhydrated) {
+                val candidate = findLocalRomFileByName(mapping.localFileName) ?: continue
+                try {
+                    val updated = syncMgr.syncMetadataForLocalRom(candidate, forceRefresh = false)
+                    if (updated?.metadata != null || updated?.coverFileName != null) changed = true
+                } catch (_: Exception) {
+                }
+            }
+            if (changed) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) updateFiles()
+                }
+            }
+        }
+    }
+
+    private fun findLocalRomFileByName(fileName: String): File? {
+        val direct = File(baseDir, fileName)
+        if (direct.exists() && direct.isFile) return direct
+        return baseDir.walkTopDown().firstOrNull { it.isFile && it.name.equals(fileName, ignoreCase = true) }
+    }
+
+    private fun showLocalRomDetails(file: File, mapping: RommMapping?, onDismiss: (() -> Unit)? = null) {
+        RommGameDetailDialog.showForLocalRom(
+            activity = this,
+            romFile = file,
+            mapping = mapping,
+            onPlay = { switchToGL(file.toString()) },
+            onRefreshMetadata = { refreshMetadataForSingleRom(file) },
+            onSyncSave = { RommSaveSyncDialog.show(this, file) },
+            onDismiss = onDismiss
+        )
+    }
+
+    private fun refreshMetadataForSingleRom(file: File) {
+        if (!RommPrefs.isConfigured(this)) {
+            Toast.makeText(this, R.string.romm_not_configured, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, R.string.romm_fetching_metadata, Toast.LENGTH_SHORT).show()
+        metadataExecutor.execute {
+            try {
+                val updated = RommSaveSyncManager(this).syncMetadataForLocalRom(file, forceRefresh = true)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    updateFiles()
+                    if (updated != null) {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.romm_metadata_updated, updated.romName),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.romm_metadata_not_found, file.nameWithoutExtension),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    Toast.makeText(
+                        this,
+                        getString(R.string.romm_metadata_error, e.message ?: "Error"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun refreshMetadataForAllRoms() {
+        if (!RommPrefs.isConfigured(this)) {
+            Toast.makeText(this, R.string.romm_not_configured, Toast.LENGTH_SHORT).show()
+            return
+        }
+        Toast.makeText(this, R.string.romm_fetching_metadata, Toast.LENGTH_SHORT).show()
+        metadataExecutor.execute {
+            try {
+                val summary = RommSaveSyncManager(this).syncAllLocalMetadata(baseDir, forceRefresh = true)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    updateFiles()
+                    MaterialAlertDialogBuilder(this)
+                        .setTitle(R.string.romm_metadata_sync_complete_title)
+                        .setMessage(
+                            getString(
+                                R.string.romm_metadata_sync_complete_body,
+                                summary.updated,
+                                summary.alreadyFresh,
+                                summary.unmatched,
+                                summary.failed
+                            )
+                        )
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    Toast.makeText(
+                        this,
+                        getString(R.string.romm_metadata_error, e.message ?: "Error"),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
     }
 
     private fun toggleSelection(file: File) {
@@ -291,6 +473,16 @@ class MainActivity : BaseActivity() {
 
     private fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.searchItem -> {
+                val showing = binding.localSearchLayout.visibility == View.VISIBLE
+                if (showing) {
+                    binding.editLocalSearch.text?.clear()
+                    binding.localSearchLayout.visibility = View.GONE
+                } else {
+                    binding.localSearchLayout.visibility = View.VISIBLE
+                    binding.editLocalSearch.requestFocus()
+                }
+            }
             R.id.rommItem -> {
                 val target = if (RommPrefs.isConfigured(this)) {
                     RommBrowserActivity::class.java
@@ -299,6 +491,7 @@ class MainActivity : BaseActivity() {
                 }
                 startActivity(Intent(this, target))
             }
+            R.id.refreshMetadataItem -> refreshMetadataForAllRoms()
             R.id.importItem -> selectImportFiles()
             R.id.settingsItem -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.folderItem -> {
@@ -384,9 +577,20 @@ class MainActivity : BaseActivity() {
     private fun performDelete() {
         fileAdapter.selected.forEach { file ->
             val index = files.indexOf(file)
-            files.removeAt(index)
+            if (index >= 0) {
+                files.removeAt(index)
+                fileAdapter.notifyItemRemoved(index)
+            }
+            if (!file.isDirectory) {
+                val existing = mappingStore.getByLocalFile(file.name)
+                mappingStore.removeByLocalFile(file.name)
+                if (existing?.coverFileName != null &&
+                    mappingStore.all().none { it.coverFileName == existing.coverFileName }
+                ) {
+                    coverCache.deleteCover(existing.coverFileName)
+                }
+            }
             file.deleteRecursively()
-            fileAdapter.notifyItemRemoved(index)
         }
         clearSelection()
     }
@@ -419,6 +623,12 @@ class MainActivity : BaseActivity() {
             .setOnCancelListener { clearSelection() }
             .show()
 
+        binding.buttonGameDetails.setOnClickListener {
+            dialog.dismiss()
+            showLocalRomDetails(file, mappingStore.getByLocalFile(file.name)) {
+                clearSelection()
+            }
+        }
         binding.buttonMultiplayer.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setView(R.layout.dialog_multiplayer_searching)
@@ -482,9 +692,10 @@ class MainActivity : BaseActivity() {
                 } else {
                     IconCompat.createWithResource(this, iconResource)
                 }
+            val label = mappingStore.getByLocalFile(file.name)?.romName?.ifBlank { null } ?: file.nameWithoutExtension
             val shortcut = ShortcutInfoCompat.Builder(this, "launch_${file.name}")
-                .setShortLabel(file.name)
-                .setLongLabel("Open ${file.name}")
+                .setShortLabel(label)
+                .setLongLabel("Open $label")
                 .setIcon(icon)
                 .setIntents(
                     arrayOf(
@@ -825,6 +1036,12 @@ class MainActivity : BaseActivity() {
     }
 
     private fun backPress() {
+        if (binding.localSearchLayout.visibility == View.VISIBLE) {
+            binding.editLocalSearch.text?.clear()
+            binding.localSearchLayout.visibility = View.GONE
+            return
+        }
+
         if (currentDir != baseDir) {
             changeDir(currentDir.parentFile ?: baseDir)
             return

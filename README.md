@@ -5,7 +5,8 @@ Android front-end to [GBCC](https://gbcc.github.io) (Game Boy & Game Boy Color) 
 ## Features added in GBCC RomM
 - **Game Boy Advance support (powered by mGBA)**: play `.gba` ROMs alongside `.gb`/`.gbc` with GBA color themes, L/R shoulder buttons, GBA shaders, save states, RTC support, and RomM `.sav` sync.
 - **RomM Server settings** (*Settings → RomM Server* or tap the cloud icon on the main toolbar): connect via HTTP or HTTPS using username/password or Bearer API token, with a built-in connection test.
-- **RomM Library browser & downloader**: search your RomM Game Boy / Game Boy Color / Game Boy Advance library, filter by platform, view cover art, and download individual games directly to your device (supports raw `.gb`/`.gbc`/`.gba`, `.zip`, and `.7z` archives).
+- **RomM Library browser & downloader**: search your RomM Game Boy / Game Boy Color / Game Boy Advance library, filter by platform/genre/region, sort by name/rating/release date, view box art and rich metadata details, and download individual games directly to your device (supports raw `.gb`/`.gbc`/`.gba`, `.zip`, and `.7z` archives).
+- **Downloaded ROM metadata & local search**: caches RomM box art and game metadata (title, release year, genre, rating, developer/publisher, franchises, regions, summary) for local ROMs with a Game Details viewer and metadata-aware local library search.
 - **Save sync (`.sav`) to & from RomM**:
   - Long-press any local game → **Sync save with RomM** for Smart Sync (keeps newest), Upload, or Download (with automatic `.sav.bak` backup).
   - Automatic ROM matching for downloaded games and existing local ROMs (by MD5/CRC32 hash or filename).

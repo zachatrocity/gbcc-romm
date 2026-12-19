@@ -38,9 +38,17 @@ data class BulkSyncSummary(
     val failed: Int
 )
 
+data class MetadataSyncSummary(
+    val updated: Int,
+    val alreadyFresh: Int,
+    val unmatched: Int,
+    val failed: Int
+)
+
 class RommSaveSyncManager(private val context: Context) {
     private val appContext = context.applicationContext
     private val mappingStore = RommMappingStore(appContext)
+    private val coverCache = RommCoverCache(appContext)
 
     fun saveFileForRom(romFile: File): File {
         val saveDir = appContext.filesDir.resolve("saves")
@@ -72,16 +80,7 @@ class RommSaveSyncManager(private val context: Context) {
             null
         }
         if (byHash != null) {
-            val mapping = RommMapping(
-                localFileName = romFile.name,
-                romId = byHash.id,
-                romName = byHash.name,
-                platformSlug = byHash.platformSlug,
-                fsName = byHash.fsName,
-                romMd5 = md5
-            )
-            mappingStore.put(mapping)
-            return mapping
+            return saveMatchedMapping(romFile, byHash, md5, client)
         }
 
         // 2. Fallback: search by filename stem within Game Boy family platforms
@@ -100,18 +99,111 @@ class RommSaveSyncManager(private val context: Context) {
                 it.name.equals(romFile.nameWithoutExtension, ignoreCase = true)
         }
         if (exact != null) {
-            val mapping = RommMapping(
-                localFileName = romFile.name,
-                romId = exact.id,
-                romName = exact.name,
-                platformSlug = exact.platformSlug,
-                fsName = exact.fsName,
-                romMd5 = md5
-            )
-            mappingStore.put(mapping)
-            return mapping
+            return saveMatchedMapping(romFile, exact, md5, client)
         }
         return null
+    }
+
+    private fun saveMatchedMapping(
+        romFile: File,
+        rom: RommRom,
+        md5: String?,
+        client: RommClient,
+        existing: RommMapping? = null
+    ): RommMapping {
+        val cachedCover = if (existing?.coverFileName != null && coverCache.getCoverFile(existing.coverFileName) != null) {
+            existing.coverFileName
+        } else {
+            coverCache.downloadAndCacheCover(client, rom)
+        }
+        val mapping = RommMapping(
+            localFileName = romFile.name,
+            romId = rom.id,
+            romName = rom.name,
+            platformSlug = rom.platformSlug,
+            fsName = rom.fsName,
+            romMd5 = md5 ?: existing?.romMd5,
+            lastSyncedSaveId = existing?.lastSyncedSaveId,
+            lastSyncedHash = existing?.lastSyncedHash,
+            lastSyncedAtMs = existing?.lastSyncedAtMs ?: 0L,
+            platformDisplayName = rom.platformDisplayName,
+            metadata = rom.metadata,
+            coverFileName = cachedCover,
+            metadataUpdatedAtMs = System.currentTimeMillis()
+        )
+        mappingStore.put(mapping)
+        return mapping
+    }
+
+    fun syncMetadataForLocalRom(
+        romFile: File,
+        forceRefresh: Boolean = false,
+        client: RommClient = requireClient()
+    ): RommMapping? {
+        val existing = mappingStore.getByLocalFile(romFile.name)
+        if (existing != null) {
+            val hasCover = existing.coverFileName != null && coverCache.getCoverFile(existing.coverFileName) != null
+            if (!forceRefresh && existing.metadata != null && existing.metadataUpdatedAtMs > 0L && (hasCover || existing.metadata.coverUrl.isNullOrBlank())) {
+                return existing
+            }
+            val freshRom = try {
+                client.getRom(existing.romId)
+            } catch (_: Exception) {
+                null
+            }
+            if (freshRom != null) {
+                val cachedCover = if (!forceRefresh && hasCover) {
+                    existing.coverFileName
+                } else {
+                    coverCache.downloadAndCacheCover(client, freshRom) ?: existing.coverFileName
+                }
+                val updated = existing.copy(
+                    romName = freshRom.name,
+                    platformSlug = freshRom.platformSlug.ifBlank { existing.platformSlug },
+                    platformDisplayName = freshRom.platformDisplayName.ifBlank { existing.platformDisplayName },
+                    fsName = freshRom.fsName.ifBlank { existing.fsName },
+                    metadata = freshRom.metadata,
+                    coverFileName = cachedCover,
+                    metadataUpdatedAtMs = System.currentTimeMillis()
+                )
+                mappingStore.put(updated)
+                return updated
+            }
+            return existing
+        }
+        return resolveMapping(romFile, client)
+    }
+
+    private fun collectLocalRoms(baseDir: File): List<File> {
+        return baseDir.walkTopDown()
+            .filter { it.isFile && isSupportedRomFileName(it.name) }
+            .filterNot { it.name.equals("Tutorial.gbc", ignoreCase = true) }
+            .toList()
+    }
+
+    fun syncAllLocalMetadata(baseDir: File, forceRefresh: Boolean = false): MetadataSyncSummary {
+        val client = requireClient()
+        val roms = collectLocalRoms(baseDir)
+        var updated = 0
+        var alreadyFresh = 0
+        var unmatched = 0
+        var failed = 0
+        for (rom in roms) {
+            try {
+                val before = mappingStore.getByLocalFile(rom.name)
+                val hadFresh = !forceRefresh && before?.metadata != null && before.metadataUpdatedAtMs > 0L &&
+                    (before.coverFileName == null || coverCache.getCoverFile(before.coverFileName) != null)
+                val after = syncMetadataForLocalRom(rom, forceRefresh = forceRefresh, client = client)
+                when {
+                    after == null -> unmatched++
+                    hadFresh && after.metadataUpdatedAtMs == before?.metadataUpdatedAtMs -> alreadyFresh++
+                    else -> updated++
+                }
+            } catch (_: Exception) {
+                failed++
+            }
+        }
+        return MetadataSyncSummary(updated, alreadyFresh, unmatched, failed)
     }
 
     fun inspectSyncStatus(romFile: File): SaveSyncInspection {
@@ -255,10 +347,8 @@ class RommSaveSyncManager(private val context: Context) {
         baseDir: File,
         onProgress: ((done: Int, total: Int, currentName: String) -> Unit)? = null
     ): BulkSyncSummary {
-        val roms = baseDir.walkTopDown()
-            .filter { it.isFile && isSupportedRomFileName(it.name) }
-            .filterNot { it.name.equals("Tutorial.gbc", ignoreCase = true) }
-            .toList()
+        val roms = collectLocalRoms(baseDir)
+
 
         var uploaded = 0
         var downloaded = 0
