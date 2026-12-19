@@ -1,0 +1,483 @@
+package com.philj56.gbcc.romm
+
+import android.os.Build
+import okhttp3.Credentials
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.charset.Charset
+import java.nio.charset.StandardCharsets
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
+
+class RommApiException(val code: Int, message: String) : IOException(message)
+
+class RommClient(private val config: RommConfig) {
+
+    private val baseUrl: HttpUrl = RommPrefs.normalizeUrl(config.serverUrl).toHttpUrlOrNull()
+        ?: throw IllegalArgumentException("Invalid RomM server URL: ${config.serverUrl}")
+
+    private val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private fun authHeaderValue(): String? {
+        return when {
+            config.username.isNotBlank() -> Credentials.basic(config.username, config.password)
+            config.password.isNotBlank() -> "Bearer ${config.password.trim()}"
+            else -> null
+        }
+    }
+
+    private fun newRequestBuilder(url: HttpUrl): Request.Builder {
+        val builder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "gbcc-romm/1.0")
+        authHeaderValue()?.let { builder.header("Authorization", it) }
+        return builder
+    }
+
+    private fun executeJson(request: Request): String {
+        http.newCall(request).execute().use { response ->
+            val bodyStr = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val detail = try {
+                    JSONObject(bodyStr).optString("detail", "")
+                } catch (_: Exception) {
+                    ""
+                }
+                val msg = if (detail.isNotBlank()) {
+                    "HTTP ${response.code}: $detail"
+                } else {
+                    "HTTP ${response.code}: ${response.message.ifBlank { "Request failed" }}"
+                }
+                throw RommApiException(response.code, msg)
+            }
+            return bodyStr
+        }
+    }
+
+    fun testConnection(): RommConnectionResult {
+        var version: String? = null
+        try {
+            val hbUrl = baseUrl.newBuilder().addPathSegments("api/heartbeat").build()
+            val hb = JSONObject(executeJson(newRequestBuilder(hbUrl).get().build()))
+            version = hb.optJSONObject("SYSTEM")?.optString("VERSION")?.ifBlank { null }
+                ?: hb.optString("version").ifBlank { null }
+        } catch (_: Exception) {
+            // Heartbeat is optional on some setups
+        }
+
+        val meUrl = baseUrl.newBuilder().addPathSegments("api/users/me").build()
+        val meBody = executeJson(newRequestBuilder(meUrl).get().build())
+        val username = if (meBody.isNotBlank() && meBody.trim() != "null") {
+            JSONObject(meBody).optString("username").ifBlank { null }
+        } else null
+
+        val platforms = getPlatforms()
+        val gbCount = platforms.count { it.isGameBoyFamily() }
+        return RommConnectionResult(
+            serverVersion = version,
+            username = username,
+            totalPlatforms = platforms.size,
+            gbPlatforms = gbCount
+        )
+    }
+
+    fun getPlatforms(): List<RommPlatform> {
+        val url = baseUrl.newBuilder().addPathSegments("api/platforms").build()
+        val arr = JSONArray(executeJson(newRequestBuilder(url).get().build()))
+        val out = ArrayList<RommPlatform>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val name = o.optString("name", "")
+            val displayName = o.optString("display_name", "").ifBlank {
+                o.optString("custom_name", "").ifBlank { name }
+            }
+            out.add(
+                RommPlatform(
+                    id = o.optInt("id"),
+                    slug = o.optString("slug", ""),
+                    fsSlug = o.optString("fs_slug", ""),
+                    name = name,
+                    displayName = displayName,
+                    romCount = o.optInt("rom_count", 0)
+                )
+            )
+        }
+        return out
+    }
+
+    fun searchRoms(
+        query: String,
+        platformIds: List<Int> = emptyList(),
+        limit: Int = 50,
+        offset: Int = 0
+    ): RommRomsPage {
+        val urlBuilder = baseUrl.newBuilder()
+            .addPathSegments("api/roms")
+            .addQueryParameter("limit", limit.toString())
+            .addQueryParameter("offset", offset.toString())
+            .addQueryParameter("order_by", "name")
+            .addQueryParameter("order_dir", "asc")
+
+        if (query.isNotBlank()) {
+            urlBuilder.addQueryParameter("search_term", query.trim())
+        }
+        for (pid in platformIds) {
+            urlBuilder.addQueryParameter("platform_ids", pid.toString())
+        }
+
+        val body = executeJson(newRequestBuilder(urlBuilder.build()).get().build()).trim()
+        return if (body.startsWith("[")) {
+            val arr = JSONArray(body)
+            val items = parseRomArray(arr)
+            RommRomsPage(items = items, total = items.size, limit = limit, offset = offset)
+        } else {
+            val obj = JSONObject(body)
+            val arr = obj.optJSONArray("items") ?: JSONArray()
+            RommRomsPage(
+                items = parseRomArray(arr),
+                total = obj.optInt("total", arr.length()),
+                limit = obj.optInt("limit", limit),
+                offset = obj.optInt("offset", offset)
+            )
+        }
+    }
+
+    fun findRomByHash(md5: String? = null, sha1: String? = null, crc32: String? = null): RommRom? {
+        if (md5.isNullOrBlank() && sha1.isNullOrBlank() && crc32.isNullOrBlank()) return null
+        val urlBuilder = baseUrl.newBuilder().addPathSegments("api/roms/by-hash")
+        if (!md5.isNullOrBlank()) urlBuilder.addQueryParameter("md5_hash", md5)
+        if (!sha1.isNullOrBlank()) urlBuilder.addQueryParameter("sha1_hash", sha1)
+        if (!crc32.isNullOrBlank()) urlBuilder.addQueryParameter("crc_hash", crc32)
+        return try {
+            val body = executeJson(newRequestBuilder(urlBuilder.build()).get().build())
+            parseRom(JSONObject(body))
+        } catch (e: RommApiException) {
+            if (e.code == 404) null else throw e
+        }
+    }
+
+    fun downloadRom(
+        rom: RommRom,
+        destDir: File,
+        onProgress: ((downloaded: Long, total: Long) -> Unit)? = null
+    ): File {
+        destDir.mkdirs()
+        val url = baseUrl.newBuilder()
+            .addPathSegments("api/roms/${rom.id}/content")
+            .addPathSegment(rom.fsName)
+            .build()
+
+        val tempFile = File(destDir, ".romm_dl_${rom.id}_${System.currentTimeMillis()}.tmp")
+        try {
+            val request = newRequestBuilder(url).header("Accept", "*/*").get().build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw RommApiException(response.code, "Download failed (HTTP ${response.code})")
+                }
+                val body = response.body ?: throw IOException("Empty download response")
+                val totalBytes = body.contentLength().let { if (it > 0) it else rom.fsSizeBytes }
+                body.byteStream().use { input ->
+                    FileOutputStream(tempFile).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        var downloaded = 0L
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            onProgress?.invoke(downloaded, totalBytes)
+                        }
+                    }
+                }
+            }
+
+            if (isZipFile(tempFile) || rom.fsExtension.equals("zip", ignoreCase = true) ||
+                rom.fsName.endsWith(".zip", ignoreCase = true)
+            ) {
+                val extracted = extractGbRomFromZip(tempFile, destDir)
+                tempFile.delete()
+                return extracted
+            }
+
+            val safeName = sanitizeFileName(
+                if (rom.fsName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
+                    rom.fsName
+                } else {
+                    val ext = if (rom.platformSlug.lowercase().contains("gbc") ||
+                        rom.platformSlug.lowercase().contains("color")
+                    ) "gbc" else "gb"
+                    "${rom.fsNameNoExt.ifBlank { rom.name }}.$ext"
+                }
+            )
+            val target = File(destDir, safeName)
+            if (target.exists()) target.delete()
+            if (!tempFile.renameTo(target)) {
+                tempFile.copyTo(target, overwrite = true)
+                tempFile.delete()
+            }
+            return target
+        } catch (e: Exception) {
+            tempFile.delete()
+            throw e
+        }
+    }
+
+    fun getSaves(romId: Int): List<RommSave> {
+        val url = baseUrl.newBuilder()
+            .addPathSegments("api/saves")
+            .addQueryParameter("rom_id", romId.toString())
+            .build()
+        val arr = JSONArray(executeJson(newRequestBuilder(url).get().build()))
+        val out = ArrayList<RommSave>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            if (o.optBoolean("missing_from_fs", false)) continue
+            out.add(parseSave(o))
+        }
+        return out.sortedByDescending { parseIsoTimestamp(it.updatedAt.ifBlank { it.createdAt }) }
+    }
+
+    fun downloadSave(save: RommSave, destFile: File) {
+        destFile.parentFile?.mkdirs()
+        val url = baseUrl.newBuilder()
+            .addPathSegments("api/saves/${save.id}/content")
+            .build()
+        val tmp = File(destFile.parentFile, ".${destFile.name}.tmp")
+        try {
+            val request = newRequestBuilder(url).header("Accept", "*/*").get().build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw RommApiException(response.code, "Save download failed (HTTP ${response.code})")
+                }
+                val body = response.body ?: throw IOException("Empty save download response")
+                body.byteStream().use { input ->
+                    FileOutputStream(tmp).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+            }
+            if (destFile.exists()) {
+                val backup = File(destFile.parentFile, "${destFile.name}.bak")
+                destFile.copyTo(backup, overwrite = true)
+                destFile.delete()
+            }
+            if (!tmp.renameTo(destFile)) {
+                tmp.copyTo(destFile, overwrite = true)
+                tmp.delete()
+            }
+            val ts = parseIsoTimestamp(save.updatedAt.ifBlank { save.createdAt })
+            if (ts > 0L) {
+                destFile.setLastModified(ts)
+            }
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
+        }
+
+        // Best-effort confirmation for RomM 5.x save tracking
+        try {
+            val confirmUrl = baseUrl.newBuilder()
+                .addPathSegments("api/saves/${save.id}/downloaded")
+                .build()
+            val req = newRequestBuilder(confirmUrl)
+                .post("{}".toRequestBody("application/json".toMediaType()))
+                .build()
+            http.newCall(req).execute().close()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun uploadSave(romId: Int, saveFile: File, existingSaveId: Int? = null): RommSave {
+        val filePart = saveFile.asRequestBody("application/octet-stream".toMediaType())
+        val multipart = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("saveFile", saveFile.name, filePart)
+            .build()
+
+        if (existingSaveId != null) {
+            val putUrl = baseUrl.newBuilder()
+                .addPathSegments("api/saves/$existingSaveId")
+                .build()
+            try {
+                val body = executeJson(newRequestBuilder(putUrl).put(multipart).build())
+                return parseSave(JSONObject(body))
+            } catch (e: RommApiException) {
+                if (e.code != 404 && e.code != 405 && e.code != 422) throw e
+            }
+        }
+
+        val postUrl = baseUrl.newBuilder()
+            .addPathSegments("api/saves")
+            .addQueryParameter("rom_id", romId.toString())
+            .addQueryParameter("emulator", "gbcc")
+            .addQueryParameter("overwrite", "true")
+            .build()
+        val body = executeJson(newRequestBuilder(postUrl).post(multipart).build())
+        return parseSave(JSONObject(body))
+    }
+
+    fun fetchCoverBytes(coverUrl: String): ByteArray? {
+        val resolved: HttpUrl = if (coverUrl.startsWith("http://", true) || coverUrl.startsWith("https://", true)) {
+            coverUrl.toHttpUrlOrNull() ?: return null
+        } else {
+            val trimmed = coverUrl.trimStart('/')
+            baseUrl.newBuilder().addPathSegments(trimmed).build()
+        }
+        return try {
+            val req = newRequestBuilder(resolved).header("Accept", "image/*").get().build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) null else resp.body?.bytes()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun parseRomArray(arr: JSONArray): List<RommRom> {
+        val out = ArrayList<RommRom>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(parseRom(o))
+        }
+        return out
+    }
+
+    private fun parseRom(o: JSONObject): RommRom {
+        val fsName = o.optString("fs_name", "")
+        val fsNameNoExt = o.optString("fs_name_no_ext", "").ifBlank {
+            fsName.substringBeforeLast('.')
+        }
+        val name = o.optString("name", "").ifBlank { fsNameNoExt.ifBlank { fsName } }
+        val cover = o.optString("path_cover_small", "").ifBlank {
+            o.optString("url_cover", "").ifBlank {
+                o.optString("path_cover_large", "")
+            }
+        }.ifBlank { null }
+        return RommRom(
+            id = o.optInt("id"),
+            name = name,
+            fsName = fsName,
+            fsNameNoExt = fsNameNoExt,
+            fsExtension = o.optString("fs_extension", ""),
+            fsSizeBytes = o.optLong("fs_size_bytes", 0L),
+            platformId = o.optInt("platform_id", 0),
+            platformSlug = o.optString("platform_slug", o.optString("platform_fs_slug", "")),
+            platformDisplayName = o.optString("platform_display_name", "").ifBlank {
+                o.optString("platform_custom_name", "").ifBlank {
+                    o.optString("platform_slug", "")
+                }
+            },
+            coverUrl = cover,
+            crcHash = o.optString("crc_hash", "").ifBlank { null },
+            md5Hash = o.optString("md5_hash", "").ifBlank { null },
+            sha1Hash = o.optString("sha1_hash", "").ifBlank { null }
+        )
+    }
+
+    private fun parseSave(o: JSONObject): RommSave {
+        return RommSave(
+            id = o.optInt("id"),
+            romId = o.optInt("rom_id"),
+            fileName = o.optString("file_name", ""),
+            fileExtension = o.optString("file_extension", ""),
+            fileSizeBytes = o.optLong("file_size_bytes", 0L),
+            updatedAt = o.optString("updated_at", ""),
+            createdAt = o.optString("created_at", ""),
+            emulator = o.optString("emulator", "").ifBlank { null },
+            slot = o.optString("slot", "").ifBlank { null },
+            contentHash = o.optString("content_hash", "").ifBlank { null }
+        )
+    }
+
+    private fun isZipFile(file: File): Boolean {
+        if (file.length() < 4) return false
+        val magic = ByteArray(4)
+        FileInputStream(file).use { it.read(magic) }
+        return magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte() &&
+            (magic[2] == 0x03.toByte() || magic[2] == 0x05.toByte())
+    }
+
+    private fun extractGbRomFromZip(zipFile: File, destDir: File): File {
+        fun tryExtract(charset: Charset): File? {
+            FileInputStream(zipFile).use { fis ->
+                val zis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    ZipInputStream(fis, charset)
+                } else {
+                    ZipInputStream(fis)
+                }
+                zis.use { zip ->
+                    var entry = zip.nextEntry
+                    while (entry != null) {
+                        if (!entry.isDirectory) {
+                            val baseName = sanitizeFileName(File(entry.name).name)
+                            if (baseName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
+                                val outFile = File(destDir, baseName)
+                                FileOutputStream(outFile).use { out -> zip.copyTo(out) }
+                                return outFile
+                            }
+                        }
+                        entry = zip.nextEntry
+                    }
+                }
+            }
+            return null
+        }
+
+        val extracted = try {
+            tryExtract(StandardCharsets.UTF_8)
+        } catch (_: IllegalArgumentException) {
+            tryExtract(Charset.forName("Cp437"))
+        }
+        return extracted ?: throw IOException("ZIP archive does not contain a .gb or .gbc ROM file")
+    }
+
+    private fun sanitizeFileName(name: String): String {
+        return name.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim().ifBlank { "rom.gbc" }
+    }
+
+    companion object {
+        fun parseIsoTimestamp(iso: String?): Long {
+            if (iso.isNullOrBlank()) return 0L
+            val normalized = iso.trim()
+                .replace(Regex("(\\.\\d{3})\\d+"), "$1")
+                .replace("Z", "+00:00")
+            val patterns = listOf(
+                "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
+                "yyyy-MM-dd'T'HH:mm:ssXXX",
+                "yyyy-MM-dd'T'HH:mm:ss.SSS",
+                "yyyy-MM-dd'T'HH:mm:ss"
+            )
+            for (pattern in patterns) {
+                try {
+                    val sdf = SimpleDateFormat(pattern, Locale.US)
+                    sdf.timeZone = TimeZone.getTimeZone("UTC")
+                    val d = sdf.parse(normalized)
+                    if (d != null) return d.time
+                } catch (_: Exception) {
+                }
+            }
+            return 0L
+        }
+    }
+}

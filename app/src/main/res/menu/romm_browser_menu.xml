@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/rommSyncAllItem"
+        android:icon="@drawable/ic_cloud_sync_24dp"
+        android:title="@string/romm_sync_all_saves"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/rommSettingsItem"
+        android:icon="@drawable/ic_settings_24dp"
+        android:title="@string/romm_settings_title"
+        app:showAsAction="ifRoom" />
+</menu>

@@ -6,7 +6,7 @@ plugins {
 }
 
 base {
-	archivesName.set("gbcc")
+	archivesName.set("gbcc-romm")
 }
 
 android {
@@ -82,6 +82,7 @@ dependencies {
 	implementation("androidx.preference:preference-ktx:1.2.0")
 	implementation("androidx.recyclerview:recyclerview:1.3.0")
 	implementation("com.google.android.material:material:1.8.0")
+	implementation("com.squareup.okhttp3:okhttp:4.11.0")
 
 	// Needed temporarily to work around dependency issues
 	constraints {

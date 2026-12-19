@@ -42,6 +42,11 @@ import com.philj56.gbcc.databinding.ActivityMainBinding
 import com.philj56.gbcc.databinding.DialogDirectoryActionsBinding
 import com.philj56.gbcc.databinding.DialogRomActionsBinding
 import com.philj56.gbcc.main.*
+import com.philj56.gbcc.romm.RommBrowserActivity
+import com.philj56.gbcc.romm.RommMappingStore
+import com.philj56.gbcc.romm.RommPrefs
+import com.philj56.gbcc.romm.RommSaveSyncDialog
+import com.philj56.gbcc.romm.RommSettingsActivity
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
@@ -163,6 +168,7 @@ class MainActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         delegate.applyDayNight()
+        updateFiles()
     }
 
     override fun onContentChanged() {
@@ -280,6 +286,14 @@ class MainActivity : BaseActivity() {
 
     private fun onMenuItemClick(item: MenuItem): Boolean {
         when (item.itemId) {
+            R.id.rommItem -> {
+                val target = if (RommPrefs.isConfigured(this)) {
+                    RommBrowserActivity::class.java
+                } else {
+                    RommSettingsActivity::class.java
+                }
+                startActivity(Intent(this, target))
+            }
             R.id.importItem -> selectImportFiles()
             R.id.settingsItem -> startActivity(Intent(this, SettingsActivity::class.java))
             R.id.folderItem -> {
@@ -411,6 +425,10 @@ class MainActivity : BaseActivity() {
             showRenameDialog(file)
             dialog.dismiss()
         }
+        binding.buttonRommSyncSave.setOnClickListener {
+            dialog.dismiss()
+            RommSaveSyncDialog.show(this, file) { clearSelection() }
+        }
         binding.buttonDeleteSave.setOnClickListener {
             showSaveDeleteDialog()
             dialog.dismiss()
@@ -504,7 +522,10 @@ class MainActivity : BaseActivity() {
                     state.renameTo(filesDir.resolve("saves/$name.s$n"))
                 }
             }
-            file.renameTo(File("${file.parent}/$name.${file.extension}"))
+            val newName = "$name.${file.extension}"
+            if (file.renameTo(File("${file.parent}/$newName"))) {
+                RommMappingStore(this).renameLocalFile(file.name, newName)
+            }
             updateFiles()
         }
         dialog.setOnDismissListener { clearSelection() }

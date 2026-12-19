@@ -3,6 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <Preference
+        app:key="romm"
+        app:title="@string/romm_settings_title"
+        app:summary="@string/romm_settings_summary"
+        app:icon="@drawable/ic_cloud_sync_24dp">
+        <intent
+            android:targetPackage="@string/application_id"
+            android:targetClass="com.philj56.gbcc.romm.RommSettingsActivity" />
+    </Preference>
+
+    <Preference
         app:key="behaviour"
         app:title="@string/settings_category_behaviour"
         app:summary="@string/settings_category_behaviour_summary"

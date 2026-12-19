@@ -59,6 +59,23 @@
         app:iconPadding="32dp" />
 
     <Button
+        android:id="@+id/buttonRommSyncSave"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
+        android:text="@string/romm_sync_save_action"
+        android:textAlignment="viewStart"
+        android:textAllCaps="false"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="@color/material_on_surface_emphasis_high_type"
+        app:icon="@drawable/ic_cloud_sync_24dp"
+        app:iconPadding="32dp" />
+
+    <Button
         android:id="@+id/buttonDeleteSave"
         style="@style/Widget.Material3.Button.TextButton"
         android:layout_width="match_parent"

@@ -56,6 +56,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.preference.PreferenceManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.philj56.gbcc.databinding.ActivityGlBinding
+import com.philj56.gbcc.romm.RommSaveSyncManager
 import java.io.File
 import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
@@ -820,6 +821,14 @@ class GLActivity : BaseActivity(), SensorEventListener {
             saveState(autoSaveState)
             quit()
             resume = true
+            val romPath = filename
+            val appCtx = applicationContext
+            Thread {
+                try {
+                    RommSaveSyncManager(appCtx).uploadSaveIfLinked(File(romPath))
+                } catch (_: Exception) {
+                }
+            }.start()
         }
     }
 

@@ -27,6 +27,10 @@
 		android:name="android.permission.VIBRATE" />
 	<uses-permission
 		android:name="android.permission.CAMERA" />
+	<uses-permission
+		android:name="android.permission.INTERNET" />
+	<uses-permission
+		android:name="android.permission.ACCESS_NETWORK_STATE" />
 	
 	<application
 		android:allowBackup="true"
@@ -41,6 +45,7 @@
 		android:roundIcon="@mipmap/ic_launcher_round"
 		android:supportsRtl="true"
 		android:theme="@style/Theme.GBCC.Teal"
+		android:usesCleartextTraffic="true"
 		android:gwpAsanMode="always" tools:targetApi="32">
 
 		<activity android:name=".GLActivity"
@@ -64,6 +69,14 @@
 		<activity android:name=".SettingsActivity"
 			android:parentActivityName="MainActivity"
             android:label="@string/settings_title"/>
+
+		<activity android:name=".romm.RommSettingsActivity"
+			android:parentActivityName=".SettingsActivity"
+			android:label="@string/romm_settings_title" />
+
+		<activity android:name=".romm.RommBrowserActivity"
+			android:parentActivityName=".MainActivity"
+			android:label="@string/romm_library_title" />
 
 		<activity android:name=".AudioSettingsActivity"
 			android:parentActivityName="SettingsActivity"
