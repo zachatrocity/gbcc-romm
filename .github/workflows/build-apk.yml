@@ -53,7 +53,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VER="${GITHUB_REF#refs/tags/v}"
           else
-            VER="0.1.0-${GITHUB_SHA::7}"
+            VER="0.2.0-${GITHUB_SHA::7}"
           fi
           CODE=$((100 + ${GITHUB_RUN_NUMBER:-1}))
           echo "name=$VER" >> "$GITHUB_OUTPUT"
