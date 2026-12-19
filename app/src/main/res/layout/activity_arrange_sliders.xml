@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/linearLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="8dp">
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:id="@+id/linearLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="8dp">
 
         <TextView
             android:id="@+id/sizes"
@@ -69,4 +74,25 @@
             app:labelBehavior="gone"
             app:haloRadius="20dp" />
 
-</LinearLayout>
+        <TextView
+            android:id="@+id/lrSliderLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:labelFor="@id/lrSlider"
+            android:text="@string/lr_size"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textColor="?android:textColorSecondary"
+            android:visibility="gone" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/lrSlider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:value="0.5"
+            android:visibility="gone"
+            app:labelBehavior="gone"
+            app:haloRadius="20dp" />
+
+    </LinearLayout>
+</ScrollView>

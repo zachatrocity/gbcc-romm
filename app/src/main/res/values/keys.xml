@@ -13,6 +13,10 @@
     <string name="dpad_offset_y_key">dpadOffsetY</string>
     <string name="turbo_offset_x_key">buttonTurboOffsetX</string>
     <string name="turbo_offset_y_key">buttonTurboOffsetY</string>
+    <string name="l_offset_x_key">buttonLOffsetX</string>
+    <string name="l_offset_y_key">buttonLOffsetY</string>
+    <string name="r_offset_x_key">buttonROffsetX</string>
+    <string name="r_offset_y_key">buttonROffsetY</string>
 
     <!-- Button scales -->
     <string name="a_scale_key">buttonAScale</string>
@@ -21,6 +25,8 @@
     <string name="select_scale_key">buttonSelectScale</string>
     <string name="dpad_scale_key">dpadScale</string>
     <string name="turbo_scale_key">buttonTurboScale</string>
+    <string name="l_scale_key">buttonLScale</string>
+    <string name="r_scale_key">buttonRScale</string>
 
     <!-- Additional button mappings -->
     <string name="additional_map_a_key">additionalMapA</string>
@@ -34,4 +40,7 @@
     <string name="additional_map_turbo_key">additionalMapTurbo</string>
     <string name="additional_map_menu_key">additionalMapMenu</string>
     <string name="additional_map_back_key">additionalMapBack</string>
+    <string name="additional_map_l_key">additionalMapL</string>
+    <string name="additional_map_r_key">additionalMapR</string>
+
 </resources>

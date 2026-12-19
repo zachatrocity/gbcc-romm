@@ -14,6 +14,18 @@
         <item>Dot Matrix</item>
     </string-array>
 
+    <string-array name="gba_shader_names_array">
+        <item>@string/settings_shader_nothing</item>
+        <item>@string/settings_shader_color_correct</item>
+        <item>@string/settings_shader_subpixel</item>
+    </string-array>
+
+    <string-array name="gba_shader_values_array">
+        <item>Nothing</item>
+        <item>Colour Correct</item>
+        <item>Subpixel</item>
+    </string-array>
+
 
     <string-array name="orientation_names_array">
         <item>@string/settings_orientation_system</item>
@@ -72,6 +84,22 @@
         <item>Teal</item>
     </string-array>
 
+    <string-array name="gba_color_names_array">
+        <item>@string/settings_gba_color_indigo</item>
+        <item>@string/settings_gba_color_glacier</item>
+        <item>@string/settings_gba_color_platinum</item>
+        <item>@string/settings_gba_color_black</item>
+        <item>@string/settings_gba_color_spice</item>
+    </string-array>
+
+    <string-array name="gba_color_values_array">
+        <item>Indigo</item>
+        <item>Glacier</item>
+        <item>Platinum</item>
+        <item>Black</item>
+        <item>Spice</item>
+    </string-array>
+
 
     <string-array name="dmg_palettes_array">
         <item>Default</item>
@@ -120,6 +148,7 @@
         <item>GBCC</item>
         <item>Material Components for Android</item>
         <item>Material Design Icons</item>
+        <item>mGBA</item>
     </string-array>
 
     <string-array name="license_values_array">
@@ -127,12 +156,15 @@
         <item>gbcc</item>
         <item>apache-2.0</item>
         <item>material-design-icons</item>
+        <item>mpl-2.0</item>
     </string-array>
 
 
     <string-array name="button_map_names_array">
         <item>@string/key_description_a</item>
         <item>@string/key_description_b</item>
+        <item>@string/key_description_l</item>
+        <item>@string/key_description_r</item>
         <item>@string/key_description_start</item>
         <item>@string/key_description_select</item>
         <item>@string/key_description_up</item>
@@ -157,6 +189,8 @@
     <string-array name="button_map_values_array">
         <item>a</item>
         <item>b</item>
+        <item>l</item>
+        <item>r</item>
         <item>start</item>
         <item>select</item>
         <item>up</item>

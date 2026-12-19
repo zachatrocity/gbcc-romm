@@ -27,13 +27,17 @@
         android:id="@+id/screen"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginEnd="16dp"
+        android:layout_marginStart="48dp"
+        android:layout_marginEnd="48dp"
         android:background="@android:color/black"
+        app:layout_constrainedHeight="true"
+        app:layout_constrainedWidth="true"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintEnd_toStartOf="@+id/buttonR"
+        app:layout_constraintStart_toEndOf="@+id/buttonL"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_goneMarginEnd="16dp"
+        app:layout_goneMarginStart="16dp" />
 
     <ImageView
         android:id="@+id/screenBorderLeft"
@@ -148,6 +152,34 @@
         app:layout_constraintVertical_chainStyle="packed"
         app:layout_constraintVertical_weight="0" />
 
+    <com.philj56.gbcc.arrange.ResizableImage
+        android:id="@+id/buttonL"
+        android:layout_width="72dp"
+        android:layout_height="36dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginTop="16dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/l_button_description"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_button_lr"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <com.philj56.gbcc.arrange.ResizableImage
+        android:id="@+id/buttonR"
+        android:layout_width="72dp"
+        android:layout_height="36dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:background="@android:color/transparent"
+        android:contentDescription="@string/r_button_description"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_button_lr"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <include
         android:id="@+id/dpad"
         android:layout_width="0dp"
@@ -218,29 +250,45 @@
         android:id="@+id/resetSizes"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
+        android:layout_margin="4dp"
         android:text="@string/reset_sizes"
-        app:layout_constraintBottom_toBottomOf="@+id/sizeMenu"
+        app:layout_constraintBottom_toBottomOf="@+id/screen"
         app:layout_constraintEnd_toStartOf="@+id/resetLayout"
-        app:layout_constraintStart_toStartOf="@+id/sizeMenu" />
+        app:layout_constraintStart_toStartOf="@+id/screen" />
 
     <Button
         android:id="@+id/resetLayout"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="8dp"
+        android:layout_margin="4dp"
         android:text="@string/reset_layout"
-        app:layout_constraintBottom_toBottomOf="@+id/sizeMenu"
-        app:layout_constraintEnd_toEndOf="@+id/sizeMenu"
-        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintBottom_toBottomOf="@+id/screen"
+        app:layout_constraintEnd_toStartOf="@+id/toggleSystemMode"
         app:layout_constraintStart_toEndOf="@+id/resetSizes" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/toggleSystemMode"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_margin="4dp"
+        android:text="@string/arrange_mode_gb"
+        app:layout_constraintBottom_toBottomOf="@+id/screen"
+        app:layout_constraintEnd_toEndOf="@+id/screen"
+        app:layout_constraintStart_toEndOf="@+id/resetLayout" />
+
+    <androidx.constraintlayout.widget.Barrier
+        android:id="@+id/buttonsBarrier"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        app:barrierDirection="top"
+        app:constraint_referenced_ids="resetSizes,resetLayout,toggleSystemMode" />
 
     <FrameLayout
         android:id="@+id/sizeMenu"
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:background="@android:color/transparent"
-        app:layout_constraintBottom_toBottomOf="@+id/screen"
+        app:layout_constraintBottom_toTopOf="@+id/buttonsBarrier"
         app:layout_constraintEnd_toEndOf="@+id/screen"
         app:layout_constraintStart_toStartOf="@+id/screen"
         app:layout_constraintTop_toTopOf="@+id/screen">
@@ -249,5 +297,6 @@
             android:id="@+id/sliders"
             layout="@layout/activity_arrange_sliders" />
     </FrameLayout>
+
 
 </androidx.constraintlayout.widget.ConstraintLayout>

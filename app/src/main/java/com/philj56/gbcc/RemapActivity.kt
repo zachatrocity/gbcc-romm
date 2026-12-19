@@ -65,13 +65,18 @@ class RemapActivity : BaseActivity() {
         val analogueNames = resources.getStringArray(R.array.button_map_analogue_names_array)
         val analogueValues = resources.getStringArray(R.array.button_map_analogue_values_array)
         buttonInfoArray.forEach { buttonInfo ->
-            val key = prefs.getString(buttonInfo.mapKey, null) ?: "unmapped"
+            val defaultKey = when (buttonInfo.mapKey) {
+                "button_map_l1" -> "l"
+                "button_map_r1" -> "r"
+                else -> "unmapped"
+            }
+            val key = prefs.getString(buttonInfo.mapKey, null) ?: defaultKey
 
             buttonInfo.drawable.alpha = 0
             if (buttonInfo.analogue) {
-                buttonInfo.button.text = analogueNames[analogueValues.indexOf(key)]
+                buttonInfo.button.text = analogueNames[analogueValues.indexOf(key).coerceAtLeast(0)]
             } else {
-                buttonInfo.button.text = buttonNames[buttonValues.indexOf(key)]
+                buttonInfo.button.text = buttonNames[buttonValues.indexOf(key).coerceAtLeast(0)]
             }
             buttonInfo.button.setOnClickListener {
                 RemapButtonDialogFragment(

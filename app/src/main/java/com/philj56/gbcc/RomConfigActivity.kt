@@ -16,6 +16,7 @@ import java.io.File
 
 class RomConfigActivity : BaseActivity() {
     lateinit var configFile: File
+    var isGba: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Make sure we initialise configFile before calling anything else,
@@ -23,7 +24,9 @@ class RomConfigActivity : BaseActivity() {
         val configDir = filesDir.resolve("config")
         configDir.mkdirs()
         val bundle = intent.extras
-        val filename = File(bundle?.getString("file") ?: "").nameWithoutExtension
+        val filePath = bundle?.getString("file")
+        isGba = filePath?.endsWith(".gba", ignoreCase = true) == true
+        val filename = File(filePath ?: "").nameWithoutExtension
         configFile = configDir.resolve("$filename.cfg")
 
         super.onCreate(savedInstanceState)

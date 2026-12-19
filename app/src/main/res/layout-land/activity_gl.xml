@@ -40,15 +40,19 @@
             android:id="@+id/screen"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
+            android:layout_marginStart="48dp"
+            android:layout_marginEnd="48dp"
             android:background="@android:color/transparent"
             android:contentDescription="@string/screen_description"
             android:keepScreenOn="true"
+            app:layout_constrainedHeight="true"
+            app:layout_constrainedWidth="true"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            app:layout_constraintEnd_toStartOf="@+id/buttonR"
+            app:layout_constraintStart_toEndOf="@+id/buttonL"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_goneMarginEnd="16dp"
+            app:layout_goneMarginStart="16dp" />
 
         <ImageView
             android:id="@+id/screenBorderLeft"
@@ -162,6 +166,35 @@
             app:layout_constraintVertical_bias="1.0"
             app:layout_constraintVertical_chainStyle="packed"
             app:layout_constraintVertical_weight="0" />
+
+        <ImageButton
+            android:id="@+id/buttonL"
+            android:layout_width="72dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="16dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/l_button_description"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_button_lr_selector"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <ImageButton
+            android:id="@+id/buttonR"
+            android:layout_width="72dp"
+            android:layout_height="36dp"
+            android:layout_marginTop="16dp"
+            android:layout_marginEnd="16dp"
+            android:background="@android:color/transparent"
+            android:contentDescription="@string/r_button_description"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_button_lr_selector"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
 
         <include
             android:id="@+id/dpad"

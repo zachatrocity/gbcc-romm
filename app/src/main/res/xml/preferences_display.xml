@@ -56,6 +56,14 @@
         app:iconSpaceReserved="false" />
 
     <com.philj56.gbcc.settings.SummaryListPreference
+        app:defaultValue="Indigo"
+        app:entries="@array/gba_color_names_array"
+        app:entryValues="@array/gba_color_values_array"
+        app:key="gba_color"
+        app:title="@string/settings_gba_color"
+        app:iconSpaceReserved="false" />
+
+    <com.philj56.gbcc.settings.SummaryListPreference
         app:defaultValue="-1"
         app:entries="@array/orientation_names_array"
         app:entryValues="@array/orientation_values_array"

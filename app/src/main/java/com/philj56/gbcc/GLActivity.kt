@@ -86,6 +86,8 @@ private const val BUTTON_CODE_UP = 4
 private const val BUTTON_CODE_DOWN = 5
 private const val BUTTON_CODE_LEFT = 6
 private const val BUTTON_CODE_RIGHT = 7
+private const val BUTTON_CODE_L = 19
+private const val BUTTON_CODE_R = 20
 
 private val KEYCODE_TO_STRING_MAP = mapOf(
         KeyEvent.KEYCODE_BUTTON_A to "button_map_a",
@@ -126,6 +128,8 @@ private val ACTION_TO_KEY_MAP = mapOf(
     "menu" to 16,
     "interlace" to 17,
     "shader" to 18,
+    "l" to BUTTON_CODE_L,
+    "r" to BUTTON_CODE_R,
     "back" to -1,
     "unmapped" to -1
 )
@@ -349,8 +353,17 @@ class GLActivity : BaseActivity(), SensorEventListener {
     }
 
     private fun updateLayout(gbc: Boolean) {
-        val bgColor = when (gbc) {
-            true -> when (prefs.getString("color", "Teal")) {
+        val isGba = core.system == EmulatorSystem.GBA
+        val bgColor = when {
+            isGba -> when (prefs.getString("gba_color", "Indigo")) {
+                "Indigo" -> R.color.gbaIndigo
+                "Glacier" -> R.color.gbaGlacier
+                "Platinum" -> R.color.gbaPlatinum
+                "Black" -> R.color.gbaBlack
+                "Spice" -> R.color.gbaSpice
+                else -> R.color.gbaIndigo
+            }
+            gbc -> when (prefs.getString("color", "Teal")) {
                 "Berry" -> R.color.gbcBerry
                 "Dandelion" -> R.color.gbcDandelion
                 "Grape" -> R.color.gbcGrape
@@ -358,7 +371,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
                 "Teal" -> R.color.gbcTeal
                 else -> R.color.gbcTeal
             }
-            false -> when (prefs.getString("dmg_color", "Light")) {
+            else -> when (prefs.getString("dmg_color", "Light")) {
                 "Light" -> R.color.dmgLightBackground
                 "Dark" -> R.color.dmgDarkBackground
                 else -> R.color.dmgLightBackground
@@ -375,7 +388,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
         }
         binding.turboToggle.setOnClickListener { core.toggleTurbo() }
 
-        if (!gbc) {
+        if (!isGba && !gbc) {
             val screenBorderColor: Int
             val theme = prefs.getString("dmg_color", "Light")
             if (theme == "Dark") {
@@ -460,6 +473,24 @@ class GLActivity : BaseActivity(), SensorEventListener {
         binding.dpad.root.translationY = prefs.getFloat(getString(R.string.dpad_offset_y_key), 0f)
         binding.turboToggle.translationX = prefs.getFloat(getString(R.string.turbo_offset_x_key), 0f)
         binding.turboToggle.translationY = prefs.getFloat(getString(R.string.turbo_offset_y_key), 0f)
+
+        if (isGba) {
+            binding.buttonL.visibility = View.VISIBLE
+            binding.buttonR.visibility = View.VISIBLE
+
+            binding.buttonL.scaleX = prefs.getFloat(getString(R.string.l_scale_key), 1f)
+            binding.buttonL.scaleY = binding.buttonL.scaleX
+            binding.buttonR.scaleX = prefs.getFloat(getString(R.string.r_scale_key), 1f)
+            binding.buttonR.scaleY = binding.buttonR.scaleX
+
+            binding.buttonL.translationX = prefs.getFloat(getString(R.string.l_offset_x_key), 0f)
+            binding.buttonL.translationY = prefs.getFloat(getString(R.string.l_offset_y_key), 0f)
+            binding.buttonR.translationX = prefs.getFloat(getString(R.string.r_offset_x_key), 0f)
+            binding.buttonR.translationY = prefs.getFloat(getString(R.string.r_offset_y_key), 0f)
+        } else {
+            binding.buttonL.visibility = View.GONE
+            binding.buttonR.visibility = View.GONE
+        }
 
         if (!prefs.getBoolean("show_turbo", false)) {
             binding.turboToggle.visibility = View.GONE
@@ -569,6 +600,16 @@ class GLActivity : BaseActivity(), SensorEventListener {
                 ButtonInfo(binding.buttonSelect, BUTTON_CODE_SELECT)
             )
         )
+        setButtonIds(
+            arrayOf(
+                ButtonInfo(binding.buttonL, BUTTON_CODE_L)
+            )
+        )
+        setButtonIds(
+            arrayOf(
+                ButtonInfo(binding.buttonR, BUTTON_CODE_R)
+            )
+        )
 
         binding.placeholderTouchTarget.setOnTouchListener { v, _ ->
             // This shouldn't be needed, but Android
@@ -651,6 +692,8 @@ class GLActivity : BaseActivity(), SensorEventListener {
 
         additionalMappings[prefs.getInt(getString(R.string.additional_map_a_key), -1)] = "a"
         additionalMappings[prefs.getInt(getString(R.string.additional_map_b_key), -1)] = "b"
+        additionalMappings[prefs.getInt(getString(R.string.additional_map_l_key), -1)] = "l"
+        additionalMappings[prefs.getInt(getString(R.string.additional_map_r_key), -1)] = "r"
         additionalMappings[prefs.getInt(getString(R.string.additional_map_start_key), -1)] = "start"
         additionalMappings[prefs.getInt(getString(R.string.additional_map_select_key), -1)] = "select"
         additionalMappings[prefs.getInt(getString(R.string.additional_map_up_key), -1)] = "up"
@@ -1094,8 +1137,12 @@ class GLActivity : BaseActivity(), SensorEventListener {
 
             val lt = event.getAxisValue(MotionEvent.AXIS_LTRIGGER) > 0f
             val rt = event.getAxisValue(MotionEvent.AXIS_RTRIGGER) > 0f
-            gamepadPress(KeyEvent.KEYCODE_BUTTON_L2, lt && !lastLeftTrigger)
-            gamepadPress(KeyEvent.KEYCODE_BUTTON_R2, rt && !lastRightTrigger)
+            if (lt != lastLeftTrigger) {
+                gamepadPress(KeyEvent.KEYCODE_BUTTON_L2, lt)
+            }
+            if (rt != lastRightTrigger) {
+                gamepadPress(KeyEvent.KEYCODE_BUTTON_R2, rt)
+            }
             lastLeftTrigger = lt
             lastRightTrigger = rt
         }
@@ -1276,7 +1323,12 @@ class GLActivity : BaseActivity(), SensorEventListener {
     private fun gamepadPress(keyCode: Int, pressed: Boolean): Boolean {
         val action = when(keyCode) {
             in KEYCODE_TO_STRING_MAP -> {
-                prefs.getString(KEYCODE_TO_STRING_MAP[keyCode], null) ?: "unmapped"
+                val defaultAction = when (keyCode) {
+                    KeyEvent.KEYCODE_BUTTON_L1 -> "l"
+                    KeyEvent.KEYCODE_BUTTON_R1 -> "r"
+                    else -> "unmapped"
+                }
+                prefs.getString(KEYCODE_TO_STRING_MAP[keyCode], null) ?: defaultAction
             }
             in additionalMappings -> {
                 additionalMappings[keyCode] ?: "unmapped"
