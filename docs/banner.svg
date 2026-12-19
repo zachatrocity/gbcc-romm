@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 270" width="960" height="270" role="img" aria-label="GBCC RomM — Game Boy, Game Boy Color, and Game Boy Advance Emulator with First-Class RomM Integration">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#141326"/>
+      <stop offset="52%" stop-color="#1e1b3a"/>
+      <stop offset="100%" stop-color="#0f2930"/>
+    </linearGradient>
+    <linearGradient id="accentBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f2c94c"/>
+      <stop offset="48%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#6d5ce7"/>
+    </linearGradient>
+    <linearGradient id="gbBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7d358"/>
+      <stop offset="100%" stop-color="#e3ad2c"/>
+    </linearGradient>
+    <linearGradient id="gbaBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6252b8"/>
+      <stop offset="100%" stop-color="#453791"/>
+    </linearGradient>
+    <linearGradient id="lcdGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#9be15d"/>
+      <stop offset="100%" stop-color="#00b494"/>
+    </linearGradient>
+    <linearGradient id="gbaScreen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#2563eb"/>
+    </linearGradient>
+    <radialGradient id="glowTeal" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.22"/>
+      <stop offset="60%" stop-color="#14b8a6" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowIndigo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6d5ce7" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#6d5ce7" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#6d5ce7" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="cardClip">
+      <rect x="0" y="0" width="960" height="270" rx="20"/>
+    </clipPath>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Card background -->
+    <rect x="0" y="0" width="960" height="270" fill="url(#bg)"/>
+    <rect x="0" y="0" width="960" height="270" fill="url(#grid)"/>
+
+    <!-- Soft radial ambient glows -->
+    <circle cx="170" cy="145" r="200" fill="url(#glowTeal)"/>
+    <circle cx="810" cy="110" r="230" fill="url(#glowIndigo)"/>
+
+    <!-- Top accent stripe -->
+    <rect x="0" y="0" width="960" height="5" fill="url(#accentBar)"/>
+  </g>
+
+  <!-- Outer hairline border -->
+  <rect x="1" y="1" width="958" height="268" rx="19" fill="none" stroke="#ffffff" stroke-opacity="0.11" stroke-width="1.5"/>
+
+  <!-- Left illustration: GBC + GBA silhouettes -->
+  <g transform="translate(56, 46)" filter="url(#shadow)">
+    <!-- GBC console (back-left) -->
+    <g transform="translate(0, 8) rotate(-6 48 82)">
+      <rect x="0" y="0" width="94" height="154" rx="14" fill="url(#gbBody)"/>
+      <rect x="10" y="12" width="74" height="62" rx="7" fill="#23262e"/>
+      <rect x="18" y="20" width="58" height="46" rx="3" fill="url(#lcdGlow)"/>
+      <!-- Power LED -->
+      <circle cx="14" cy="36" r="2.2" fill="#ef4444"/>
+      <!-- D-pad -->
+      <rect x="18" y="95" width="24" height="8" rx="2" fill="#262830"/>
+      <rect x="26" y="87" width="8" height="24" rx="2" fill="#262830"/>
+      <!-- A/B buttons -->
+      <circle cx="72" cy="95" r="6.5" fill="#262830"/>
+      <circle cx="57" cy="105" r="6.5" fill="#262830"/>
+      <!-- Start/Select -->
+      <rect x="33" y="128" width="11" height="4" rx="2" fill="#262830"/>
+      <rect x="49" y="128" width="11" height="4" rx="2" fill="#262830"/>
+    </g>
+
+    <!-- GBA console (front-right) -->
+    <g transform="translate(66, 62) rotate(4 92 52)">
+      <!-- L/R shoulders -->
+      <rect x="14" y="-5" width="38" height="14" rx="7" fill="#a8a4c2"/>
+      <rect x="132" y="-5" width="38" height="14" rx="7" fill="#a8a4c2"/>
+      <!-- Main indigo shell -->
+      <rect x="0" y="2" width="184" height="100" rx="24" fill="url(#gbaBody)"/>
+      <!-- Screen bezel & LCD -->
+      <rect x="44" y="14" width="96" height="68" rx="8" fill="#1e222b"/>
+      <rect x="52" y="21" width="80" height="53" rx="3" fill="url(#gbaScreen)"/>
+      <!-- Pixel sparkle inside GBA screen -->
+      <rect x="64" y="34" width="14" height="14" rx="2" fill="#ffffff" fill-opacity="0.22"/>
+      <rect x="84" y="42" width="36" height="6" rx="3" fill="#ffffff" fill-opacity="0.30"/>
+      <rect x="84" y="53" width="24" height="5" rx="2.5" fill="#ffffff" fill-opacity="0.18"/>
+      <!-- D-pad -->
+      <rect x="13" y="44" width="22" height="7.5" rx="2" fill="#d4d2e3"/>
+      <rect x="20.25" y="36.75" width="7.5" height="22" rx="2" fill="#d4d2e3"/>
+      <!-- A/B buttons -->
+      <circle cx="166" cy="43" r="6.5" fill="#d4d2e3"/>
+      <circle cx="151" cy="53" r="6.5" fill="#d4d2e3"/>
+      <!-- Start/Select -->
+      <rect x="22" y="72" width="10" height="4" rx="2" fill="#a8a4c2"/>
+      <rect x="22" y="80" width="10" height="4" rx="2" fill="#a8a4c2"/>
+      <!-- Power LED -->
+      <circle cx="154" cy="24" r="2.2" fill="#22c55e"/>
+    </g>
+  </g>
+
+  <!-- Right typography block -->
+  <g transform="translate(352, 62)">
+    <!-- Eyebrow pill -->
+    <rect x="0" y="0" width="214" height="26" rx="13" fill="#14b8a6" fill-opacity="0.16" stroke="#14b8a6" stroke-opacity="0.45" stroke-width="1"/>
+    <circle cx="16" cy="13" r="4" fill="#14b8a6"/>
+    <text x="28" y="17" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.9" fill="#5eead4">FIRST-CLASS ROMM CLIENT</text>
+
+    <!-- Main Title -->
+    <text x="0" y="84" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" letter-spacing="-1.2" fill="#ffffff">GBCC <tspan fill="#5eead4">RomM</tspan></text>
+
+    <!-- Tagline -->
+    <text x="2" y="116" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="17" font-weight="500" fill="#cbd5e1">Game Boy · Game Boy Color · Game Boy Advance for Android</text>
+
+    <!-- Feature pills row -->
+    <g transform="translate(0, 136)">
+      <rect x="0" y="0" width="112" height="28" rx="8" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="56" y="18.5" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">GBCC + mGBA</text>
+
+      <rect x="122" y="0" width="146" height="28" rx="8" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="195" y="18.5" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Box Art &amp; Metadata</text>
+
+      <rect x="278" y="0" width="144" height="28" rx="8" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="350" y="18.5" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">Cloud .sav Sync</text>
+
+      <rect x="432" y="0" width="120" height="28" rx="8" fill="#ffffff" fill-opacity="0.08" stroke="#ffffff" stroke-opacity="0.14"/>
+      <text x="492" y="18.5" text-anchor="middle" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="12" font-weight="600" fill="#f8fafc">No Ads · OSS</text>
+    </g>
+  </g>
+</svg>
