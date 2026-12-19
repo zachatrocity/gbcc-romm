@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.apache.commons.compress.archivers.sevenz.SevenZFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -212,6 +213,14 @@ class RommClient(private val config: RommConfig) {
                 }
             }
 
+            if (isSevenZipFile(tempFile) || rom.fsExtension.equals("7z", ignoreCase = true) ||
+                rom.fsName.endsWith(".7z", ignoreCase = true)
+            ) {
+                val extracted = extractGbRomFromSevenZip(tempFile, destDir)
+                tempFile.delete()
+                return extracted
+            }
+
             if (isZipFile(tempFile) || rom.fsExtension.equals("zip", ignoreCase = true) ||
                 rom.fsName.endsWith(".zip", ignoreCase = true)
             ) {
@@ -220,16 +229,12 @@ class RommClient(private val config: RommConfig) {
                 return extracted
             }
 
-            val safeName = sanitizeFileName(
-                if (rom.fsName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
-                    rom.fsName
-                } else {
-                    val ext = if (rom.platformSlug.lowercase().contains("gbc") ||
-                        rom.platformSlug.lowercase().contains("color")
-                    ) "gbc" else "gb"
-                    "${rom.fsNameNoExt.ifBlank { rom.name }}.$ext"
-                }
-            )
+            if (!rom.fsName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
+                val ext = rom.fsExtension.ifBlank { rom.fsName.substringAfterLast('.', "unknown") }
+                throw IOException("GBCC only supports .gb and .gbc ROMs (got .$ext)")
+            }
+
+            val safeName = sanitizeFileName(rom.fsName)
             val target = File(destDir, safeName)
             if (target.exists()) target.delete()
             if (!tempFile.renameTo(target)) {
@@ -408,6 +413,43 @@ class RommClient(private val config: RommConfig) {
             slot = o.optString("slot", "").ifBlank { null },
             contentHash = o.optString("content_hash", "").ifBlank { null }
         )
+    }
+
+    private fun isSevenZipFile(file: File): Boolean {
+        if (file.length() < 6) return false
+        val magic = ByteArray(6)
+        FileInputStream(file).use { it.read(magic) }
+        return magic[0] == 0x37.toByte() &&
+            magic[1] == 0x7A.toByte() &&
+            magic[2] == 0xBC.toByte() &&
+            magic[3] == 0xAF.toByte() &&
+            magic[4] == 0x27.toByte() &&
+            magic[5] == 0x1C.toByte()
+    }
+
+    private fun extractGbRomFromSevenZip(archiveFile: File, destDir: File): File {
+        SevenZFile(archiveFile).use { sevenZ ->
+            var entry = sevenZ.nextEntry
+            while (entry != null) {
+                if (!entry.isDirectory) {
+                    val baseName = sanitizeFileName(File(entry.name).name)
+                    if (baseName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
+                        val outFile = File(destDir, baseName)
+                        FileOutputStream(outFile).use { out ->
+                            val buf = ByteArray(16 * 1024)
+                            while (true) {
+                                val read = sevenZ.read(buf)
+                                if (read <= 0) break
+                                out.write(buf, 0, read)
+                            }
+                        }
+                        return outFile
+                    }
+                }
+                entry = sevenZ.nextEntry
+            }
+        }
+        throw IOException("7z archive does not contain a .gb or .gbc ROM (GBA is not supported by GBCC)")
     }
 
     private fun isZipFile(file: File): Boolean {

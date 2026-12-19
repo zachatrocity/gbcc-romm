@@ -83,6 +83,8 @@ dependencies {
 	implementation("androidx.recyclerview:recyclerview:1.3.0")
 	implementation("com.google.android.material:material:1.8.0")
 	implementation("com.squareup.okhttp3:okhttp:4.11.0")
+	implementation("org.apache.commons:commons-compress:1.21")
+	implementation("org.tukaani:xz:1.9")
 
 	// Needed temporarily to work around dependency issues
 	constraints {

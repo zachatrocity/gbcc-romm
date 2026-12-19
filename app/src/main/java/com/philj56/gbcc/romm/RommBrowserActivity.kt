@@ -192,7 +192,7 @@ class RommBrowserActivity : BaseActivity() {
             for (p in gbPlatforms) {
                 addChip("${p.displayName} (${p.romCount})", listOf(p.id), false)
             }
-            addChip(getString(R.string.romm_filter_all), emptyList(), false)
+            // Only GB / GBC / SGB platforms are supported by GBCC
         } else {
             addChip(getString(R.string.romm_filter_all), emptyList(), true)
         }
