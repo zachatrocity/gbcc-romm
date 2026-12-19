@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cerrno>
 #include <cmath>
 #include <cstdint>
@@ -12,8 +13,10 @@
 #include <cstring>
 #include <ctime>
 #include <fcntl.h>
+#include <fstream>
 #include <pthread.h>
 #include <string>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <vector>
@@ -411,6 +414,72 @@ void read_preferences(JNIEnv* env, jobject prefs, std::string& shader_out) {
 	env->DeleteLocalRef(prefs_class);
 }
 
+std::string trim_whitespace(const std::string& s) {
+	size_t start = 0;
+	while (start < s.size() && std::isspace(static_cast<unsigned char>(s[start]))) {
+		++start;
+	}
+	size_t end = s.size();
+	while (end > start && std::isspace(static_cast<unsigned char>(s[end - 1]))) {
+		--end;
+	}
+	return s.substr(start, end - start);
+}
+
+bool parse_config_bool(const std::string& value) {
+	return value == "1" || strcasecmp(value.c_str(), "true") == 0;
+}
+
+void read_config_file(const std::string& path) {
+	std::ifstream in(path);
+	if (!in.is_open()) {
+		GBA_LOGW("Could not open per-ROM config file: %s", path.c_str());
+		return;
+	}
+
+	std::string line;
+	while (std::getline(in, line)) {
+		std::string trimmed = trim_whitespace(line);
+		if (trimmed.empty() || trimmed[0] == '#' || trimmed[0] == ';' || trimmed[0] == '[') {
+			continue;
+		}
+		size_t eq = trimmed.find('=');
+		if (eq == std::string::npos) {
+			continue;
+		}
+		std::string key = trim_whitespace(trimmed.substr(0, eq));
+		std::string value = trim_whitespace(trimmed.substr(eq + 1));
+		if (key.empty()) {
+			continue;
+		}
+
+		if (key == "autosave") {
+			g_autosave.store(parse_config_bool(value), std::memory_order_release);
+		} else if (key == "frame-blending") {
+			g_frame_blending.store(parse_config_bool(value), std::memory_order_release);
+		} else if (key == "interlacing") {
+			g_interlacing.store(parse_config_bool(value), std::memory_order_release);
+		} else if (key == "vsync") {
+			g_sync_to_video.store(parse_config_bool(value), std::memory_order_release);
+		} else if (key == "turbo") {
+			char* endptr = nullptr;
+			float speed = std::strtof(value.c_str(), &endptr);
+			if (endptr != value.c_str() && *endptr == '\0' && std::isfinite(speed)) {
+				if (speed < 0.0f) {
+					speed = 0.0f;
+				}
+				g_turbo_speed.store(speed, std::memory_order_release);
+			}
+		} else if (key == "shader") {
+			if (!value.empty()) {
+				pthread_mutex_lock(&g_render_mutex);
+				gba_gl_set_shader(&g_gl_state, value.c_str());
+				pthread_mutex_unlock(&g_render_mutex);
+			}
+		}
+	}
+}
+
 void* emu_thread_main(void*) {
 	std::vector<int16_t> pcm(kAudioBufferSamples * 4, 0);
 	int64_t next_frame_ns = 0;
@@ -625,6 +694,7 @@ Java_com_philj56_gbcc_emu_MgbaCore_nativeLoadRom(
 	jint sampleRate,
 	jint samplesPerBuffer,
 	jstring saveDir,
+	jstring configFile,
 	jobject prefs) {
 	if (g_core || g_emu_thread_running) {
 		shutdown_emulation(false);
@@ -782,8 +852,21 @@ Java_com_philj56_gbcc_emu_MgbaCore_nativeLoadRom(
 	g_save_existed_on_disk = existed_on_disk;
 	pthread_mutex_unlock(&g_save_io_mutex);
 
+	g_turbo_speed.store(0.0f, std::memory_order_relaxed);
+
 	std::string shader_name;
 	read_preferences(env, prefs, shader_name);
+
+	pthread_mutex_lock(&g_render_mutex);
+	gba_gl_set_shader(&g_gl_state, shader_name.c_str());
+	pthread_mutex_unlock(&g_render_mutex);
+
+	if (configFile != nullptr) {
+		std::string config_path = jstring_to_std_string(env, configFile);
+		if (!config_path.empty()) {
+			read_config_file(config_path);
+		}
+	}
 
 	if (g_options.initialised && g_options.magic == GBA_OPTIONS_MAGIC) {
 		g_turbo_speed.store(g_options.turbo_speed, std::memory_order_release);
@@ -793,13 +876,11 @@ Java_com_philj56_gbcc_emu_MgbaCore_nativeLoadRom(
 		g_show_fps.store(g_options.show_fps, std::memory_order_release);
 		g_sync_to_video.store(g_options.sync_to_video, std::memory_order_release);
 		if (g_options.shader[0] != '\0') {
-			shader_name = g_options.shader;
+			pthread_mutex_lock(&g_render_mutex);
+			gba_gl_set_shader(&g_gl_state, g_options.shader);
+			pthread_mutex_unlock(&g_render_mutex);
 		}
 	}
-
-	pthread_mutex_lock(&g_render_mutex);
-	gba_gl_set_shader(&g_gl_state, shader_name.c_str());
-	pthread_mutex_unlock(&g_render_mutex);
 
 	if (pthread_create(&g_emu_thread, nullptr, emu_thread_main, nullptr) != 0) {
 		set_last_error("Failed to start GBA emulation thread");

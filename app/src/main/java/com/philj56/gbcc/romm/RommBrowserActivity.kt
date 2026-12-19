@@ -413,12 +413,30 @@ class RommBrowserActivity : BaseActivity() {
         }
         val direct = findFileInBaseDir(rom.fsName)
         if (direct != null) return direct
-        val gba = findFileInBaseDir("${rom.fsNameNoExt}.gba")
-        if (gba != null) return gba
-        val gbc = findFileInBaseDir("${rom.fsNameNoExt}.gbc")
-        if (gbc != null) return gbc
-        return findFileInBaseDir("${rom.fsNameNoExt}.gb")
+        val extensions = if (isGbaRom(rom)) {
+            arrayOf("gba", "gbc", "gb")
+        } else {
+            arrayOf("gbc", "gb", "gba")
+        }
+        for (ext in extensions) {
+            val candidate = findFileInBaseDir("${rom.fsNameNoExt}.$ext")
+            if (candidate != null) return candidate
+        }
+        return null
+    }
 
+    private fun isGbaRom(rom: RommRom): Boolean {
+        if (rom.fsExtension.trimStart('.').equals("gba", ignoreCase = true) || isGbaFileName(rom.fsName)) {
+            return true
+        }
+        return RommPlatform(
+            id = rom.platformId,
+            slug = rom.platformSlug,
+            fsSlug = rom.platformSlug,
+            name = rom.platformDisplayName,
+            displayName = rom.platformDisplayName,
+            romCount = 0
+        ).isGba()
     }
 
     private fun findFileInBaseDir(fileName: String): File? {

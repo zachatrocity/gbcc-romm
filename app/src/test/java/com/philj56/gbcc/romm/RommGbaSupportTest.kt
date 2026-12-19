@@ -4,6 +4,8 @@ import org.apache.commons.compress.archivers.sevenz.SevenZOutputFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -216,6 +218,56 @@ class RommGbaSupportTest {
         val smallRealSave = tempFolder.newFile("small.sav")
         smallRealSave.writeBytes("GBA_SAVE_DATA_01".toByteArray())
         assertFalse(RommSaveSyncManager.isBlankGbaSave(smallRealSave))
+    }
+
+    @Test
+    fun buildLocalSaveInfo_treatsBlankGbaSaveAsNonExistent() {
+        val gbaRom = File(tempFolder.root, "Pokemon Emerald.gba")
+        val gbcRom = File(tempFolder.root, "Pokemon Crystal.gbc")
+
+        val missingSav = File(tempFolder.root, "missing.sav")
+        val missingInfo = RommSaveSyncManager.buildLocalSaveInfo(gbaRom, missingSav)
+        assertEquals(missingSav, missingInfo.file)
+        assertFalse(missingInfo.exists)
+        assertEquals(0L, missingInfo.sizeBytes)
+        assertEquals(0L, missingInfo.lastModifiedMs)
+        assertNull(missingInfo.sha256)
+        assertNull(missingInfo.md5)
+
+        val blankGbaSav = tempFolder.newFile("Pokemon Emerald.sav")
+        blankGbaSav.writeBytes(ByteArray(128 * 1024) { 0xFF.toByte() })
+        val blankInfo = RommSaveSyncManager.buildLocalSaveInfo(gbaRom, blankGbaSav)
+        assertEquals(blankGbaSav, blankInfo.file)
+        assertFalse(blankInfo.exists)
+        assertEquals(0L, blankInfo.sizeBytes)
+        assertEquals(0L, blankInfo.lastModifiedMs)
+        assertNull(blankInfo.sha256)
+        assertNull(blankInfo.md5)
+
+        val blankGbaRtcSav = tempFolder.newFile("Pokemon Emerald RTC.sav")
+        val rtcBytes = ByteArray(128 * 1024 + 16) { 0xFF.toByte() }
+        for (i in 0 until 16) {
+            rtcBytes[128 * 1024 + i] = (i + 1).toByte()
+        }
+        blankGbaRtcSav.writeBytes(rtcBytes)
+        val blankRtcInfo = RommSaveSyncManager.buildLocalSaveInfo(gbaRom, blankGbaRtcSav)
+        assertFalse(blankRtcInfo.exists)
+        assertNull(blankRtcInfo.sha256)
+        assertNull(blankRtcInfo.md5)
+
+        val gbcAllFfInfo = RommSaveSyncManager.buildLocalSaveInfo(gbcRom, blankGbaSav)
+        assertTrue(gbcAllFfInfo.exists)
+        assertEquals(blankGbaSav.length(), gbcAllFfInfo.sizeBytes)
+        assertNotNull(gbcAllFfInfo.sha256)
+        assertNotNull(gbcAllFfInfo.md5)
+
+        val realGbaSav = tempFolder.newFile("real_gba.sav")
+        realGbaSav.writeBytes("REAL_GBA_SAVE".toByteArray())
+        val realInfo = RommSaveSyncManager.buildLocalSaveInfo(gbaRom, realGbaSav)
+        assertTrue(realInfo.exists)
+        assertEquals(realGbaSav.length(), realInfo.sizeBytes)
+        assertNotNull(realInfo.sha256)
+        assertNotNull(realInfo.md5)
     }
 
     @Test

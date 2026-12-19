@@ -212,8 +212,12 @@ class GLActivity : BaseActivity(), SensorEventListener {
             }
             if (core.checkError()) {
                 core.flushLogs()
-                val logText = filesDir.resolve("gbcc.log").let { logFile ->
-                    if (logFile.exists()) logFile.readText() else core.getErrorMessage()
+                val logText = if (core is GbccCore) {
+                    filesDir.resolve("gbcc.log").let { logFile ->
+                        if (logFile.exists()) logFile.readText() else core.getErrorMessage()
+                    }
+                } else {
+                    core.getErrorMessage()
                 }
                 MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.invalid_opcode_title)
@@ -497,6 +501,31 @@ class GLActivity : BaseActivity(), SensorEventListener {
         }
     }
 
+    private fun ensureShadersExtracted() {
+        val shadersDir = File(filesDir, "shaders")
+        shadersDir.mkdirs()
+        assets.list("shaders")?.forEach { shader ->
+            val file = File(shadersDir, shader)
+            if (!file.exists() || file.length() == 0L) {
+                val tmp = File(shadersDir, "$shader.tmp")
+                try {
+                    assets.open("shaders/$shader").use { input ->
+                        tmp.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    if (!tmp.renameTo(file)) {
+                        tmp.copyTo(file, overwrite = true)
+                        tmp.delete()
+                    }
+                } catch (e: java.io.IOException) {
+                    tmp.delete()
+                    Log.e("GBCC", "Failed to extract shader $shader", e)
+                }
+            }
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         delegate.localNightMode = AppCompatDelegate.MODE_NIGHT_YES
@@ -536,6 +565,7 @@ class GLActivity : BaseActivity(), SensorEventListener {
 
         binding = ActivityGlBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        ensureShadersExtracted()
         binding.screen.bindCore(core)
         hideNavigation()
 

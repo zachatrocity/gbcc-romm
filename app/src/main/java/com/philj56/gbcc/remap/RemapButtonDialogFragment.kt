@@ -15,7 +15,12 @@ class RemapButtonDialogFragment(private val button: Button, private val key: Str
     DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        val mapping = prefs.getString(key, "unmapped")
+        val defaultMapping = when (key) {
+            "button_map_l1" -> "l"
+            "button_map_r1" -> "r"
+            else -> "unmapped"
+        }
+        val mapping = prefs.getString(key, defaultMapping) ?: defaultMapping
         val buttonNames: Array<String>
         val buttonValues: Array<String>
         if (analogue) {
@@ -28,13 +33,14 @@ class RemapButtonDialogFragment(private val button: Button, private val key: Str
 
         val layout = requireActivity().layoutInflater.inflate(R.layout.dialog_remap_button, null, false)
         val radioGroup = layout.findViewById<RadioGroup>(R.id.remapDialogRadioGroup)
+        val selectedIndex = buttonValues.indexOf(mapping).coerceAtLeast(0)
         buttonNames.forEachIndexed { index, name ->
             val radio = MaterialRadioButton(radioGroup.context)
             radio.text = name
             radio.id = index
             radioGroup.addView(radio)
 
-            if (mapping == buttonValues[index]) {
+            if (index == selectedIndex) {
                 radioGroup.check(index)
             }
         }
@@ -42,11 +48,12 @@ class RemapButtonDialogFragment(private val button: Button, private val key: Str
         val builder = MaterialAlertDialogBuilder(requireActivity())
         builder.setTitle(R.string.select_mapping)
             .setPositiveButton(android.R.string.ok) { _, _ ->
+                val checkedIndex = radioGroup.checkedRadioButtonId.coerceAtLeast(0)
                 prefs.edit {
-                    putString(key, buttonValues[radioGroup.checkedRadioButtonId])
+                    putString(key, buttonValues[checkedIndex])
                     apply()
                 }
-                button.text = buttonNames[radioGroup.checkedRadioButtonId]
+                button.text = buttonNames[checkedIndex]
             }
             .setNegativeButton(android.R.string.cancel) { _, _ -> }
             .setView(layout)

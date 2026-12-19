@@ -266,7 +266,7 @@
     <string name="romm_library_title">RomM Library</string>
     <string name="romm_settings_title">RomM Server</string>
     <string name="romm_settings_summary">Configure RomM server, downloads, and save sync</string>
-    <string name="romm_settings_description">Connect to your self-hosted RomM server to search and download Game Boy / Game Boy Color ROMs and sync battery saves (.sav).</string>
+    <string name="romm_settings_description">Connect to your self-hosted RomM server to search and download Game Boy / Game Boy Color / Game Boy Advance ROMs and sync battery saves (.sav).</string>
     <string name="romm_server_url_hint">Server URL</string>
     <string name="romm_server_url_helper">Example: https://romm.example.com or http://192.168.1.10:8080</string>
     <string name="romm_username_hint">Username</string>
@@ -280,7 +280,7 @@
     <string name="romm_error_missing_url">Please enter your RomM server URL.</string>
     <string name="romm_testing_connection">Testing connection…</string>
     <string name="romm_anonymous_user">authenticated user</string>
-    <string name="romm_connection_success">Connected to RomM %1$s as %2$s (%3$d GB/GBC platform(s), %4$d total).</string>
+    <string name="romm_connection_success">Connected to RomM %1$s as %2$s (%3$d GB/GBC/GBA platform(s), %4$d total).</string>
     <string name="romm_connection_failed">Connection failed: %1$s</string>
     <string name="romm_search_hint">Search games on RomM…</string>
     <string name="romm_filter_gb_gbc">All (GB / GBC / GBA)</string>

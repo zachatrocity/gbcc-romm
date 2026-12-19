@@ -49,18 +49,7 @@ class RommSaveSyncManager(private val context: Context) {
     }
 
     fun getLocalSaveInfo(romFile: File): LocalSaveInfo {
-        val sav = saveFileForRom(romFile)
-        if (!sav.exists()) {
-            return LocalSaveInfo(sav, false, 0L, 0L, null, null)
-        }
-        return LocalSaveInfo(
-            file = sav,
-            exists = true,
-            sizeBytes = sav.length(),
-            lastModifiedMs = sav.lastModified(),
-            sha256 = computeHash(sav, "SHA-256"),
-            md5 = computeHash(sav, "MD5")
-        )
+        return buildLocalSaveInfo(romFile, saveFileForRom(romFile))
     }
 
     private fun requireClient(): RommClient {
@@ -140,7 +129,7 @@ class RommSaveSyncManager(private val context: Context) {
         return try {
             val client = requireClient()
             val local = getLocalSaveInfo(romFile)
-            if (!local.exists || (isGbaFileName(romFile.name) && isBlankGbaSave(local.file))) {
+            if (!local.exists) {
                 return SaveSyncResult.NoSave(displayName)
             }
             val mapping = resolveMapping(romFile, client)
@@ -205,12 +194,7 @@ class RommSaveSyncManager(private val context: Context) {
             val client = requireClient()
             val mapping = resolveMapping(romFile, client)
                 ?: return SaveSyncResult.Unmatched(displayName)
-            val rawLocal = getLocalSaveInfo(romFile)
-            val local = if (rawLocal.exists && isGbaFileName(romFile.name) && isBlankGbaSave(rawLocal.file)) {
-                rawLocal.copy(exists = false)
-            } else {
-                rawLocal
-            }
+            val local = getLocalSaveInfo(romFile)
             val remote = client.getSaves(mapping.romId).firstOrNull()
 
             when {
@@ -257,7 +241,7 @@ class RommSaveSyncManager(private val context: Context) {
             return SaveSyncResult.UpToDate(romFile.nameWithoutExtension)
         }
         val local = getLocalSaveInfo(romFile)
-        if (!local.exists || (isGbaFileName(romFile.name) && isBlankGbaSave(local.file))) {
+        if (!local.exists) {
             return SaveSyncResult.NoSave(romFile.nameWithoutExtension)
         }
         val mapping = mappingStore.getByLocalFile(romFile.name) ?: return SaveSyncResult.Unmatched(romFile.nameWithoutExtension)
@@ -296,6 +280,20 @@ class RommSaveSyncManager(private val context: Context) {
     }
 
     companion object {
+        fun buildLocalSaveInfo(romFile: File, sav: File): LocalSaveInfo {
+            if (!sav.exists() || (isGbaFileName(romFile.name) && isBlankGbaSave(sav))) {
+                return LocalSaveInfo(sav, false, 0L, 0L, null, null)
+            }
+            return LocalSaveInfo(
+                file = sav,
+                exists = true,
+                sizeBytes = sav.length(),
+                lastModifiedMs = sav.lastModified(),
+                sha256 = computeHash(sav, "SHA-256"),
+                md5 = computeHash(sav, "MD5")
+            )
+        }
+
         fun isBlankGbaSave(file: File): Boolean {
             if (!file.exists()) return true
             val size = file.length()

@@ -3,6 +3,7 @@
 }
 
 -keep class com.philj56.gbcc.romm.** { *; }
+-keep class com.philj56.gbcc.emu.** { *; }
 
 # OkHttp & Commons Compress optional runtime dependencies
 -dontwarn okhttp3.**

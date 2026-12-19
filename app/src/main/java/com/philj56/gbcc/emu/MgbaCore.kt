@@ -26,7 +26,7 @@ class MgbaCore : EmulatorCore {
         configFile: String?,
         cheatFile: String?,
         prefs: SharedPreferences
-    ): Boolean = nativeLoadRom(file, sampleRate, samplesPerBuffer, saveDir, prefs)
+    ): Boolean = nativeLoadRom(file, sampleRate, samplesPerBuffer, saveDir, configFile, prefs)
 
     override fun quit() = nativeQuit()
     override fun press(button: Int, pressed: Boolean) = nativePress(button, pressed)
@@ -79,6 +79,7 @@ class MgbaCore : EmulatorCore {
         sampleRate: Int,
         samplesPerBuffer: Int,
         saveDir: String,
+        configFile: String?,
         prefs: SharedPreferences
     ): Boolean
     private external fun nativeQuit()
