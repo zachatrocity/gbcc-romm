@@ -17,6 +17,7 @@ class RommGameAdapter(
     private val isDownloaded: (RommRom) -> File?,
     private val loadCover: (String) -> ByteArray?,
     private val onActionClick: (RommRom, File?) -> Unit,
+    private val onItemClick: (RommRom, File?) -> Unit,
     private val onItemLongClick: (RommRom, File?) -> Unit
 ) : RecyclerView.Adapter<RommGameAdapter.ViewHolder>() {
 
@@ -36,6 +37,8 @@ class RommGameAdapter(
         items.addAll(moreItems)
         notifyItemRangeInserted(start, moreItems.size)
     }
+
+    fun currentItems(): List<RommRom> = items.toList()
 
     fun setDownloadProgress(romId: Int, percent: Int?) {
         if (percent == null) {
@@ -82,12 +85,27 @@ class RommGameAdapter(
             val progress = downloadProgress[rom.id]
 
             binding.textGameTitle.text = rom.name
-            val sizeStr = formatSize(rom.fsSizeBytes)
             val platformLabel = rom.platformDisplayName.ifBlank { rom.platformSlug.uppercase() }
-            binding.textGameMeta.text = if (localFile != null) {
-                "$platformLabel • $sizeStr • ${ctx.getString(R.string.romm_downloaded_badge)}"
+            val metaLine = rom.metadata.compactSubtitle(platformLabel)
+            binding.textGameMeta.text = metaLine.ifBlank { platformLabel }
+
+            val detailParts = mutableListOf<String>()
+            rom.metadata.primaryCompany?.let { detailParts.add(it) }
+            if (rom.metadata.regions.isNotEmpty()) {
+                detailParts.add(rom.metadata.regions.first())
+            }
+            detailParts.add(formatSize(rom.fsSizeBytes))
+            if (localFile != null) {
+                detailParts.add(ctx.getString(R.string.romm_downloaded_badge))
+            }
+            binding.textGameDetails.text = detailParts.joinToString(" • ")
+
+            val summary = rom.metadata.summary
+            if (!summary.isNullOrBlank()) {
+                binding.textGameSummary.text = summary
+                binding.textGameSummary.visibility = View.VISIBLE
             } else {
-                "$platformLabel • $sizeStr"
+                binding.textGameSummary.visibility = View.GONE
             }
 
             if (progress != null) {
@@ -110,14 +128,7 @@ class RommGameAdapter(
                 }
             }
 
-            // Cover art with graceful fallback
-            val fallbackRes = if (rom.platformSlug.lowercase().contains("gbc") ||
-                rom.fsName.endsWith(".gbc", ignoreCase = true)
-            ) {
-                R.drawable.ic_file_gbc
-            } else {
-                R.drawable.ic_file_dmg
-            }
+            val fallbackRes = RommGameDetailDialog.fallbackIconFor(rom.platformSlug, rom.fsName)
             binding.imageCover.setImageResource(fallbackRes)
             binding.imageCover.tag = rom.coverUrl
             val coverUrl = rom.coverUrl
@@ -143,9 +154,7 @@ class RommGameAdapter(
                 onActionClick(rom, localFile)
             }
             binding.root.setOnClickListener {
-                if (progress == null) {
-                    onActionClick(rom, localFile)
-                }
+                onItemClick(rom, localFile)
             }
             binding.root.setOnLongClickListener {
                 onItemLongClick(rom, localFile)
@@ -161,7 +170,7 @@ class RommGameAdapter(
             return if (kb < 1024.0) {
                 String.format("%.0f KB", kb)
             } else {
-                String.format("%.2f MB", kb / 1024.0)
+                String.format("%.1f MB", kb / 1024.0)
             }
         }
     }

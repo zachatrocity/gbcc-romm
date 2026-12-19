@@ -5,8 +5,10 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-class RommMappingStore(context: Context) {
-    private val storeFile: File = context.applicationContext.filesDir.resolve("romm_mappings.json")
+class RommMappingStore internal constructor(private val storeFile: File) {
+    constructor(context: Context) : this(
+        context.applicationContext.filesDir.resolve("romm_mappings.json")
+    )
 
     companion object {
         private val lock = Any()
@@ -14,6 +16,10 @@ class RommMappingStore(context: Context) {
 
     fun all(): List<RommMapping> = synchronized(lock) {
         readAllUnlocked()
+    }
+
+    fun allByLowerFileName(): Map<String, RommMapping> = synchronized(lock) {
+        readAllUnlocked().associateBy { it.localFileName.lowercase() }
     }
 
     fun getByLocalFile(localFileName: String): RommMapping? = synchronized(lock) {
@@ -72,7 +78,11 @@ class RommMappingStore(context: Context) {
                             obj.optInt("lastSyncedSaveId")
                         } else null,
                         lastSyncedHash = obj.optString("lastSyncedHash", "").ifBlank { null },
-                        lastSyncedAtMs = obj.optLong("lastSyncedAtMs", 0L)
+                        lastSyncedAtMs = obj.optLong("lastSyncedAtMs", 0L),
+                        platformDisplayName = obj.optString("platformDisplayName", ""),
+                        metadata = RommMetadata.fromJson(obj.optJSONObject("metadata")),
+                        coverFileName = obj.optString("coverFileName", "").ifBlank { null },
+                        metadataUpdatedAtMs = obj.optLong("metadataUpdatedAtMs", 0L)
                     )
                 )
             }
@@ -95,7 +105,12 @@ class RommMappingStore(context: Context) {
             if (m.lastSyncedSaveId != null) obj.put("lastSyncedSaveId", m.lastSyncedSaveId)
             if (m.lastSyncedHash != null) obj.put("lastSyncedHash", m.lastSyncedHash)
             obj.put("lastSyncedAtMs", m.lastSyncedAtMs)
+            if (m.platformDisplayName.isNotBlank()) obj.put("platformDisplayName", m.platformDisplayName)
+            if (m.metadata != null) obj.put("metadata", m.metadata.toJson())
+            if (!m.coverFileName.isNullOrBlank()) obj.put("coverFileName", m.coverFileName)
+            if (m.metadataUpdatedAtMs > 0L) obj.put("metadataUpdatedAtMs", m.metadataUpdatedAtMs)
             arr.put(obj)
+
         }
         val tmp = File(storeFile.parentFile, storeFile.name + ".tmp")
         tmp.writeText(arr.toString(2))

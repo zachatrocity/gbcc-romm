@@ -3,6 +3,12 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/searchItem"
+        android:icon="@drawable/ic_search_24dp"
+        android:title="@string/local_search_action"
+        app:maxButtonHeight="?attr/actionBarSize"
+        app:showAsAction="ifRoom" />
+    <item
         android:id="@+id/rommItem"
         android:icon="@drawable/ic_cloud_download_24dp"
         android:title="@string/romm_library_title"
@@ -27,9 +33,16 @@
         app:maxButtonHeight="?attr/actionBarSize"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/refreshMetadataItem"
+        android:icon="@drawable/ic_info_24dp"
+        android:title="@string/romm_refresh_all_metadata"
+        app:maxButtonHeight="?attr/actionBarSize"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/settingsItem"
         android:icon="@drawable/ic_settings_24dp"
         android:title="@string/settings"
         app:maxButtonHeight="?attr/actionBarSize"
         app:showAsAction="always" />
+
 </menu>

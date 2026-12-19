@@ -50,7 +50,7 @@
             android:scrollbars="none"
             android:paddingHorizontal="12dp"
             android:paddingTop="6dp"
-            android:paddingBottom="4dp">
+            android:paddingBottom="2dp">
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/platformChipGroup"
@@ -59,6 +59,47 @@
                 app:singleSelection="true"
                 app:selectionRequired="true" />
         </HorizontalScrollView>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="4dp">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipSort"
+                    style="@style/Widget.Material3.Chip.Assist"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:text="@string/romm_sort_name"
+                    app:chipIcon="@drawable/ic_sort_24dp" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipGenreFilter"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:checkable="false"
+                    android:text="@string/romm_filter_genre_any" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipRegionFilter"
+                    style="@style/Widget.Material3.Chip.Filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checkable="false"
+                    android:text="@string/romm_filter_region_any" />
+            </LinearLayout>
+        </HorizontalScrollView>
+
 
         <ProgressBar
             android:id="@+id/loadingBar"
