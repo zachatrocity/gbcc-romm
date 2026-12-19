@@ -49,18 +49,7 @@ class RommSaveSyncManager(private val context: Context) {
     }
 
     fun getLocalSaveInfo(romFile: File): LocalSaveInfo {
-        val sav = saveFileForRom(romFile)
-        if (!sav.exists()) {
-            return LocalSaveInfo(sav, false, 0L, 0L, null, null)
-        }
-        return LocalSaveInfo(
-            file = sav,
-            exists = true,
-            sizeBytes = sav.length(),
-            lastModifiedMs = sav.lastModified(),
-            sha256 = computeHash(sav, "SHA-256"),
-            md5 = computeHash(sav, "MD5")
-        )
+        return buildLocalSaveInfo(romFile, saveFileForRom(romFile))
     }
 
     private fun requireClient(): RommClient {
@@ -76,8 +65,7 @@ class RommSaveSyncManager(private val context: Context) {
         if (!romFile.exists()) return null
 
         // 1. Try exact hash match against RomM (/api/roms/by-hash)
-        val md5 = computeHash(romFile, "MD5")
-        val crc = computeCrc32(romFile)
+        val (md5, crc) = computeMd5AndCrc32(romFile)
         val byHash = try {
             client.findRomByHash(md5 = md5, crc32 = crc)
         } catch (_: Exception) {
@@ -96,7 +84,7 @@ class RommSaveSyncManager(private val context: Context) {
             return mapping
         }
 
-        // 2. Fallback: search by filename stem within GB/GBC platforms
+        // 2. Fallback: search by filename stem within Game Boy family platforms
         val gbPlatformIds = try {
             client.getPlatforms().filter { it.isGameBoyFamily() }.map { it.id }
         } catch (_: Exception) {
@@ -147,12 +135,21 @@ class RommSaveSyncManager(private val context: Context) {
             val mapping = resolveMapping(romFile, client)
                 ?: return SaveSyncResult.Unmatched(displayName)
 
-            val existing = client.getSaves(mapping.romId).firstOrNull {
-                it.emulator.equals("gbcc", ignoreCase = true) ||
+            val emulatorTag = if (isGbaFileName(romFile.name)) "mgba" else "gbcc"
+            val remoteSaves = client.getSaves(mapping.romId)
+            val existing = remoteSaves.firstOrNull {
+                it.emulator.equals(emulatorTag, ignoreCase = true) ||
+                    it.emulator.equals("gbcc", ignoreCase = true) ||
+                    it.emulator.equals("mgba", ignoreCase = true) ||
                     it.fileName.equals(local.file.name, ignoreCase = true)
-            } ?: client.getSaves(mapping.romId).firstOrNull()
+            } ?: remoteSaves.firstOrNull()
 
-            val uploaded = client.uploadSave(mapping.romId, local.file, existing?.id)
+            val uploaded = client.uploadSave(
+                mapping.romId,
+                local.file,
+                existing?.id,
+                emulator = emulatorTag
+            )
             val hash = local.sha256
             mappingStore.put(
                 mapping.copy(
@@ -244,7 +241,9 @@ class RommSaveSyncManager(private val context: Context) {
             return SaveSyncResult.UpToDate(romFile.nameWithoutExtension)
         }
         val local = getLocalSaveInfo(romFile)
-        if (!local.exists) return SaveSyncResult.NoSave(romFile.nameWithoutExtension)
+        if (!local.exists) {
+            return SaveSyncResult.NoSave(romFile.nameWithoutExtension)
+        }
         val mapping = mappingStore.getByLocalFile(romFile.name) ?: return SaveSyncResult.Unmatched(romFile.nameWithoutExtension)
         if (mapping.lastSyncedHash != null && mapping.lastSyncedHash == local.sha256) {
             return SaveSyncResult.UpToDate(mapping.romName)
@@ -257,7 +256,7 @@ class RommSaveSyncManager(private val context: Context) {
         onProgress: ((done: Int, total: Int, currentName: String) -> Unit)? = null
     ): BulkSyncSummary {
         val roms = baseDir.walkTopDown()
-            .filter { it.isFile && it.name.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE)) }
+            .filter { it.isFile && isSupportedRomFileName(it.name) }
             .filterNot { it.name.equals("Tutorial.gbc", ignoreCase = true) }
             .toList()
 
@@ -281,6 +280,60 @@ class RommSaveSyncManager(private val context: Context) {
     }
 
     companion object {
+        fun buildLocalSaveInfo(romFile: File, sav: File): LocalSaveInfo {
+            if (!sav.exists() || (isGbaFileName(romFile.name) && isBlankGbaSave(sav))) {
+                return LocalSaveInfo(sav, false, 0L, 0L, null, null)
+            }
+            return LocalSaveInfo(
+                file = sav,
+                exists = true,
+                sizeBytes = sav.length(),
+                lastModifiedMs = sav.lastModified(),
+                sha256 = computeHash(sav, "SHA-256"),
+                md5 = computeHash(sav, "MD5")
+            )
+        }
+
+        fun isBlankGbaSave(file: File): Boolean {
+            if (!file.exists()) return true
+            val size = file.length()
+            if (size == 0L) return true
+            val chipBytes = if (size > 16L && size % 512L == 16L) size - 16L else size
+            FileInputStream(file).use { fis ->
+                val buf = ByteArray(16 * 1024)
+                var remaining = chipBytes
+                while (remaining > 0L) {
+                    val toRead = minOf(buf.size.toLong(), remaining).toInt()
+                    val read = fis.read(buf, 0, toRead)
+                    if (read <= 0) break
+                    for (i in 0 until read) {
+                        if (buf[i] != 0xFF.toByte()) {
+                            return false
+                        }
+                    }
+                    remaining -= read
+                }
+            }
+            return true
+        }
+
+        fun computeMd5AndCrc32(file: File): Pair<String, String> {
+            val md = MessageDigest.getInstance("MD5")
+            val crc = CRC32()
+            FileInputStream(file).use { fis ->
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val read = fis.read(buf)
+                    if (read <= 0) break
+                    md.update(buf, 0, read)
+                    crc.update(buf, 0, read)
+                }
+            }
+            val md5Hex = md.digest().joinToString("") { "%02x".format(it) }
+            val crcHex = "%08x".format(crc.value)
+            return md5Hex to crcHex
+        }
+
         fun computeHash(file: File, algorithm: String): String {
             val md = MessageDigest.getInstance(algorithm)
             FileInputStream(file).use { fis ->

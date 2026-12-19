@@ -34,7 +34,7 @@ class RommClient(private val config: RommConfig) {
 
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
@@ -216,7 +216,7 @@ class RommClient(private val config: RommConfig) {
             if (isSevenZipFile(tempFile) || rom.fsExtension.equals("7z", ignoreCase = true) ||
                 rom.fsName.endsWith(".7z", ignoreCase = true)
             ) {
-                val extracted = extractGbRomFromSevenZip(tempFile, destDir)
+                val extracted = extractRomFromSevenZip(tempFile, destDir)
                 tempFile.delete()
                 return extracted
             }
@@ -224,17 +224,18 @@ class RommClient(private val config: RommConfig) {
             if (isZipFile(tempFile) || rom.fsExtension.equals("zip", ignoreCase = true) ||
                 rom.fsName.endsWith(".zip", ignoreCase = true)
             ) {
-                val extracted = extractGbRomFromZip(tempFile, destDir)
+                val extracted = extractRomFromZip(tempFile, destDir)
                 tempFile.delete()
                 return extracted
             }
 
-            if (!rom.fsName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
+            if (!isSupportedRomFileName(rom.fsName)) {
                 val ext = rom.fsExtension.ifBlank { rom.fsName.substringAfterLast('.', "unknown") }
-                throw IOException("GBCC only supports .gb and .gbc ROMs (got .$ext)")
+                throw IOException("Only .gb, .gbc, and .gba ROMs are supported (got .$ext)")
             }
 
-            val safeName = sanitizeFileName(rom.fsName)
+            val defaultName = if (isGbaFileName(rom.fsName)) "rom.gba" else "rom.gbc"
+            val safeName = sanitizeFileName(rom.fsName, defaultName = defaultName)
             val target = File(destDir, safeName)
             if (target.exists()) target.delete()
             if (!tempFile.renameTo(target)) {
@@ -313,7 +314,12 @@ class RommClient(private val config: RommConfig) {
         }
     }
 
-    fun uploadSave(romId: Int, saveFile: File, existingSaveId: Int? = null): RommSave {
+    fun uploadSave(
+        romId: Int,
+        saveFile: File,
+        existingSaveId: Int? = null,
+        emulator: String = "gbcc"
+    ): RommSave {
         val filePart = saveFile.asRequestBody("application/octet-stream".toMediaType())
         val multipart = MultipartBody.Builder()
             .setType(MultipartBody.FORM)
@@ -335,7 +341,7 @@ class RommClient(private val config: RommConfig) {
         val postUrl = baseUrl.newBuilder()
             .addPathSegments("api/saves")
             .addQueryParameter("rom_id", romId.toString())
-            .addQueryParameter("emulator", "gbcc")
+            .addQueryParameter("emulator", emulator)
             .addQueryParameter("overwrite", "true")
             .build()
         val body = executeJson(newRequestBuilder(postUrl).post(multipart).build())
@@ -427,31 +433,6 @@ class RommClient(private val config: RommConfig) {
             magic[5] == 0x1C.toByte()
     }
 
-    private fun extractGbRomFromSevenZip(archiveFile: File, destDir: File): File {
-        SevenZFile(archiveFile).use { sevenZ ->
-            var entry = sevenZ.nextEntry
-            while (entry != null) {
-                if (!entry.isDirectory) {
-                    val baseName = sanitizeFileName(File(entry.name).name)
-                    if (baseName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
-                        val outFile = File(destDir, baseName)
-                        FileOutputStream(outFile).use { out ->
-                            val buf = ByteArray(16 * 1024)
-                            while (true) {
-                                val read = sevenZ.read(buf)
-                                if (read <= 0) break
-                                out.write(buf, 0, read)
-                            }
-                        }
-                        return outFile
-                    }
-                }
-                entry = sevenZ.nextEntry
-            }
-        }
-        throw IOException("7z archive does not contain a .gb or .gbc ROM (GBA is not supported by GBCC)")
-    }
-
     private fun isZipFile(file: File): Boolean {
         if (file.length() < 4) return false
         val magic = ByteArray(4)
@@ -460,45 +441,72 @@ class RommClient(private val config: RommConfig) {
             (magic[2] == 0x03.toByte() || magic[2] == 0x05.toByte())
     }
 
-    private fun extractGbRomFromZip(zipFile: File, destDir: File): File {
-        fun tryExtract(charset: Charset): File? {
-            FileInputStream(zipFile).use { fis ->
-                val zis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    ZipInputStream(fis, charset)
-                } else {
-                    ZipInputStream(fis)
-                }
-                zis.use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        if (!entry.isDirectory) {
-                            val baseName = sanitizeFileName(File(entry.name).name)
-                            if (baseName.matches(Regex(".*\\.gbc?", RegexOption.IGNORE_CASE))) {
-                                val outFile = File(destDir, baseName)
-                                FileOutputStream(outFile).use { out -> zip.copyTo(out) }
-                                return outFile
+    companion object {
+        internal fun extractRomFromSevenZip(archiveFile: File, destDir: File): File {
+            SevenZFile(archiveFile).use { sevenZ ->
+                var entry = sevenZ.nextEntry
+                while (entry != null) {
+                    if (!entry.isDirectory) {
+                        val rawName = entry.name.substringAfterLast('/').substringAfterLast('\\')
+                        val baseName = sanitizeFileName(rawName, defaultName = "")
+                        if (isSupportedRomFileName(baseName)) {
+                            val outFile = File(destDir, baseName)
+                            FileOutputStream(outFile).use { out ->
+                                val buf = ByteArray(16 * 1024)
+                                while (true) {
+                                    val read = sevenZ.read(buf)
+                                    if (read <= 0) break
+                                    out.write(buf, 0, read)
+                                }
                             }
+                            return outFile
                         }
-                        entry = zip.nextEntry
                     }
+                    entry = sevenZ.nextEntry
                 }
             }
-            return null
+            throw IOException("7z archive does not contain a .gb, .gbc, or .gba ROM file")
         }
 
-        val extracted = try {
-            tryExtract(StandardCharsets.UTF_8)
-        } catch (_: IllegalArgumentException) {
-            tryExtract(Charset.forName("Cp437"))
+        internal fun extractRomFromZip(zipFile: File, destDir: File): File {
+            fun tryExtract(charset: Charset): File? {
+                FileInputStream(zipFile).use { fis ->
+                    val zis = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N || Build.VERSION.SDK_INT == 0) {
+                        ZipInputStream(fis, charset)
+                    } else {
+                        ZipInputStream(fis)
+                    }
+                    zis.use { zip ->
+                        var entry = zip.nextEntry
+                        while (entry != null) {
+                            if (!entry.isDirectory) {
+                                val rawName = entry.name.substringAfterLast('/').substringAfterLast('\\')
+                                val baseName = sanitizeFileName(rawName, defaultName = "")
+                                if (isSupportedRomFileName(baseName)) {
+                                    val outFile = File(destDir, baseName)
+                                    FileOutputStream(outFile).use { out -> zip.copyTo(out) }
+                                    return outFile
+                                }
+                            }
+                            entry = zip.nextEntry
+                        }
+                    }
+                }
+                return null
+            }
+
+            val extracted = try {
+                tryExtract(StandardCharsets.UTF_8)
+            } catch (_: IllegalArgumentException) {
+                tryExtract(Charset.forName("Cp437"))
+            }
+            return extracted ?: throw IOException("ZIP archive does not contain a .gb, .gbc, or .gba ROM file")
         }
-        return extracted ?: throw IOException("ZIP archive does not contain a .gb or .gbc ROM file")
-    }
 
-    private fun sanitizeFileName(name: String): String {
-        return name.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim().ifBlank { "rom.gbc" }
-    }
+        internal fun sanitizeFileName(name: String, defaultName: String = "rom.gbc"): String {
+            return name.replace(Regex("[/\\\\:*?\"<>|]"), "_").trim().ifBlank { defaultName }
+        }
 
-    companion object {
         fun parseIsoTimestamp(iso: String?): Long {
             if (iso.isNullOrBlank()) return 0L
             val normalized = iso.trim()

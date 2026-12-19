@@ -25,6 +25,8 @@ class AdditionalMappingsActivity : BaseActivity() {
         mappings = arrayOf(
             AdditionalMapping(getString(R.string.key_description_a), getString(R.string.additional_map_a_key)),
             AdditionalMapping(getString(R.string.key_description_b), getString(R.string.additional_map_b_key)),
+            AdditionalMapping(getString(R.string.key_description_l), getString(R.string.additional_map_l_key)),
+            AdditionalMapping(getString(R.string.key_description_r), getString(R.string.additional_map_r_key)),
             AdditionalMapping(getString(R.string.key_description_start), getString(R.string.additional_map_start_key)),
             AdditionalMapping(getString(R.string.key_description_select), getString(R.string.additional_map_select_key)),
             AdditionalMapping(getString(R.string.key_description_up), getString(R.string.additional_map_up_key)),

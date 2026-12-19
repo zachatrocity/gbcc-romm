@@ -196,7 +196,7 @@ void logfile_end() {
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_MyGLRenderer_initWindow(
+Java_com_philj56_gbcc_emu_GbccCore_initWindow(
 		JNIEnv *,
 		jobject) {
 	gbcc_window_initialise(&gbc);
@@ -216,7 +216,7 @@ Java_com_philj56_gbcc_MyGLRenderer_initWindow(
 
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_MyGLSurfaceView_destroyWindow(
+Java_com_philj56_gbcc_emu_GbccCore_destroyWindow(
 		JNIEnv *,
 		jobject) {
 	if (gbc.menu.initialised) {
@@ -229,7 +229,7 @@ Java_com_philj56_gbcc_MyGLSurfaceView_destroyWindow(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_MyGLRenderer_updateWindow(
+Java_com_philj56_gbcc_emu_GbccCore_updateWindow(
 		JNIEnv *,
 		jobject) {
 	if (pthread_mutex_trylock(&render_mutex) != 0) {
@@ -245,7 +245,7 @@ Java_com_philj56_gbcc_MyGLRenderer_updateWindow(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_MyGLRenderer_resizeWindow(
+Java_com_philj56_gbcc_emu_GbccCore_resizeWindow(
 		JNIEnv *,
 		jobject,
 		jint width,
@@ -255,7 +255,7 @@ Java_com_philj56_gbcc_MyGLRenderer_resizeWindow(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_chdir(
+Java_com_philj56_gbcc_emu_GbccCore_chdir(
 		JNIEnv *env,
 		jobject,/* this */
 		jstring dirName) {
@@ -265,7 +265,7 @@ Java_com_philj56_gbcc_GLActivity_chdir(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_checkRom(
+Java_com_philj56_gbcc_emu_GbccCore_checkRom(
 		JNIEnv *env,
 		jobject,/* this */
 		jstring file) {
@@ -286,14 +286,14 @@ Java_com_philj56_gbcc_GLActivity_checkRom(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_philj56_gbcc_GLActivity_getErrorMessage(
+Java_com_philj56_gbcc_emu_GbccCore_getErrorMessage(
 		JNIEnv *env,
 		jobject/* this */) {
 	return env->NewStringUTF(gbc.core.error_msg);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_loadRom(
+Java_com_philj56_gbcc_emu_GbccCore_loadRom(
 		JNIEnv *env,
 		jobject,/* this */
 		jstring file,
@@ -356,7 +356,7 @@ Java_com_philj56_gbcc_GLActivity_loadRom(
 	return static_cast<jboolean>(true);
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_quit(
+Java_com_philj56_gbcc_emu_GbccCore_quit(
 		JNIEnv *,
 		jobject /* this */) {
 
@@ -384,14 +384,14 @@ Java_com_philj56_gbcc_GLActivity_quit(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_toggleMenu(
+Java_com_philj56_gbcc_emu_GbccCore_toggleMenu(
 		JNIEnv *,
 		jobject /* this */) {
 	gbcc_input_process_key(&gbc, GBCC_KEY_MENU, true);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_toggleTurbo(
+Java_com_philj56_gbcc_emu_GbccCore_toggleTurbo(
 		JNIEnv *,
 		jobject /* this */) {
 	gbc.core.keys.turbo = !gbc.core.keys.turbo;
@@ -399,7 +399,7 @@ Java_com_philj56_gbcc_GLActivity_toggleTurbo(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_press(
+Java_com_philj56_gbcc_emu_GbccCore_press(
 		JNIEnv *,
 		jobject /* this */,
 		jint key,
@@ -468,7 +468,7 @@ Java_com_philj56_gbcc_GLActivity_press(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_isPressed(
+Java_com_philj56_gbcc_emu_GbccCore_isPressed(
 		JNIEnv *,
 		jobject /* this */,
 		jint key) {
@@ -495,7 +495,7 @@ Java_com_philj56_gbcc_GLActivity_isPressed(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_saveState(
+Java_com_philj56_gbcc_emu_GbccCore_saveState(
 		JNIEnv *,
 		jobject /* this */,
 		jint state) {
@@ -503,7 +503,7 @@ Java_com_philj56_gbcc_GLActivity_saveState(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_loadState(
+Java_com_philj56_gbcc_emu_GbccCore_loadState(
 		JNIEnv *,
 		jobject /* this */,
 		jint state) {
@@ -511,7 +511,7 @@ Java_com_philj56_gbcc_GLActivity_loadState(
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_philj56_gbcc_GLActivity_getOptions(
+Java_com_philj56_gbcc_emu_GbccCore_getOptions(
 		JNIEnv *env,
 		jobject /* this */) {
 	options = {
@@ -548,7 +548,7 @@ Java_com_philj56_gbcc_GLActivity_getOptions(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_setOptions(
+Java_com_philj56_gbcc_emu_GbccCore_setOptions(
 		JNIEnv *env,
 		jobject /* this */,
 		jbyteArray opts) {
@@ -556,7 +556,7 @@ Java_com_philj56_gbcc_GLActivity_setOptions(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_checkVibrationFun(
+Java_com_philj56_gbcc_emu_GbccCore_checkVibrationFun(
 		JNIEnv *,
 		jobject /* this */) {
 	static bool last_rumble = false;
@@ -567,21 +567,21 @@ Java_com_philj56_gbcc_GLActivity_checkVibrationFun(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_checkTurboFun(
+Java_com_philj56_gbcc_emu_GbccCore_checkTurboFun(
 		JNIEnv *,
 		jobject /* this */) {
 	return static_cast<jboolean>(gbc.core.keys.turbo);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_checkErrorFun(
+Java_com_philj56_gbcc_emu_GbccCore_checkErrorFun(
 		JNIEnv *,
 		jobject /* this */) {
 	return static_cast<jboolean>(gbc.core.error);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_flushLogs(
+Java_com_philj56_gbcc_emu_GbccCore_flushLogs(
 		JNIEnv *,
 		jobject /* this */) {
 	if (logfile != nullptr) {
@@ -590,7 +590,7 @@ Java_com_philj56_gbcc_GLActivity_flushLogs(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_updateAccelerometer(
+Java_com_philj56_gbcc_emu_GbccCore_updateAccelerometer(
 		JNIEnv *,
 		jobject /* this */,
 		jfloat x,
@@ -601,28 +601,28 @@ Java_com_philj56_gbcc_GLActivity_updateAccelerometer(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_hasRumble(
+Java_com_philj56_gbcc_emu_GbccCore_hasRumble(
 		JNIEnv *,
 		jobject /* this */) {
 	return static_cast<jboolean>(gbc.core.cart.rumble);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_hasAccelerometer(
+Java_com_philj56_gbcc_emu_GbccCore_hasAccelerometer(
 		JNIEnv *,
 		jobject /* this */) {
 	return static_cast<jboolean>(gbc.core.cart.mbc.type == MBC7);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_isCamera(
+Java_com_philj56_gbcc_emu_GbccCore_isCamera(
 		JNIEnv *,
 		jobject /* this */) {
 	return static_cast<jboolean>(gbc.core.cart.mbc.type == CAMERA);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_updateCamera(
+Java_com_philj56_gbcc_emu_GbccCore_updateCamera(
 		JNIEnv *env,
 		jobject /* this */,
 		jobject buf,
@@ -712,7 +712,7 @@ Java_com_philj56_gbcc_GLActivity_updateCamera(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_initialiseTileset(
+Java_com_philj56_gbcc_emu_GbccCore_initialiseTileset(
 		JNIEnv *env,
 		jobject ,/* this */
 		jint width,
@@ -734,7 +734,7 @@ Java_com_philj56_gbcc_GLActivity_initialiseTileset(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_destroyTileset(
+Java_com_philj56_gbcc_emu_GbccCore_destroyTileset(
 		JNIEnv *,
 		jobject /* this */) {
 	free(fontmap.bitmap);
@@ -742,7 +742,7 @@ Java_com_philj56_gbcc_GLActivity_destroyTileset(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_setCameraImage(
+Java_com_philj56_gbcc_emu_GbccCore_setCameraImage(
 		JNIEnv *env,
 		jobject ,/* this */
 		jbyteArray data) {
@@ -793,21 +793,21 @@ void gbcc_printer_platform_start_printing(struct printer *printer) {
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_printerConnected(
+Java_com_philj56_gbcc_emu_GbccCore_printerConnected(
         JNIEnv *,
         jobject /* this */) {
     return static_cast<jboolean>(gbc.core.link_cable.state == GBCC_LINK_CABLE_STATE_PRINTER);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_isPrinting(
+Java_com_philj56_gbcc_emu_GbccCore_isPrinting(
 		JNIEnv *,
 		jobject /* this */) {
 	return static_cast<jboolean>(gbc.core.printer.status & 0x02u);
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_shouldStartPrinting(
+Java_com_philj56_gbcc_emu_GbccCore_shouldStartPrinting(
 		JNIEnv *,
 		jobject /* this */) {
 	bool ret = start_printing;
@@ -817,7 +817,7 @@ Java_com_philj56_gbcc_GLActivity_shouldStartPrinting(
 	return static_cast<jboolean>(ret);
 }
 extern "C" JNIEXPORT void JNICALL
-Java_com_philj56_gbcc_GLActivity_resetPrinter(
+Java_com_philj56_gbcc_emu_GbccCore_resetPrinter(
 		JNIEnv *env,
 		jobject /* this */) {
 	gbcc_printer_initialise(&gbc.core.printer);
@@ -826,7 +826,7 @@ Java_com_philj56_gbcc_GLActivity_resetPrinter(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_com_philj56_gbcc_GLActivity_updatePrinter(
+Java_com_philj56_gbcc_emu_GbccCore_updatePrinter(
 		JNIEnv *env,
 		jobject /* this */) {
 	bool finished = false;
@@ -857,7 +857,7 @@ Java_com_philj56_gbcc_GLActivity_updatePrinter(
 }
 
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_com_philj56_gbcc_GLActivity_getPrinterStrip(
+Java_com_philj56_gbcc_emu_GbccCore_getPrinterStrip(
         JNIEnv *env,
         jobject /* this */) {
     jbyteArray arr;

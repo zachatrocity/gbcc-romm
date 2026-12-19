@@ -28,11 +28,12 @@ android {
 		minSdk = 21
 		targetSdk = 33
 		versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 100
-		versionName = (project.findProperty("versionName") as String?) ?: "0.1.0"
+		versionName = (project.findProperty("versionName") as String?) ?: "0.2.0"
+
 		testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 		externalNativeBuild {
 			cmake {
-				targets.add("gbcc")
+				targets.addAll(listOf("gbcc", "gba"))
 			}
 		}
 		ndk {

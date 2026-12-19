@@ -41,6 +41,8 @@
     <string name="screen_description">Screen</string>
     <string name="a_button_description">A</string>
     <string name="b_button_description">B</string>
+    <string name="l_button_description">L</string>
+    <string name="r_button_description">R</string>
     <string name="dpad_description">Dpad</string>
     <string name="start_button_description">Start</string>
     <string name="select_button_description">Select</string>
@@ -104,6 +106,7 @@
 
     <string name="settings_shader_gbc">GBC shader</string>
     <string name="settings_shader_dmg">DMG shader</string>
+    <string name="settings_shader_gba">GBA shader</string>
     <string name="settings_shader_nothing">Nothing</string>
     <string name="settings_shader_color_correct">Colour correct</string>
     <string name="settings_shader_subpixel">Subpixel</string>
@@ -133,6 +136,13 @@
     <string name="settings_color_grape">Grape</string>
     <string name="settings_color_kiwi">Kiwi</string>
     <string name="settings_color_teal">Teal</string>
+
+    <string name="settings_gba_color">GBA colour</string>
+    <string name="settings_gba_color_indigo">Indigo</string>
+    <string name="settings_gba_color_glacier">Glacier</string>
+    <string name="settings_gba_color_platinum">Platinum</string>
+    <string name="settings_gba_color_black">Black</string>
+    <string name="settings_gba_color_spice">Spice Orange</string>
 
     <string name="settings_audio_volume">Volume</string>
     <string name="settings_audio_printer_volume">Printer volume</string>
@@ -182,8 +192,11 @@
     <!-- Arrange Activity -->
     <string name="size_title">Button sizes</string>
     <string name="a_b_size">A &amp; B</string>
+    <string name="lr_size">L / R size</string>
     <string name="start_select_size">Start &amp; Select</string>
     <string name="dpad_size">Dpad</string>
+    <string name="arrange_mode_gb">GB / GBC</string>
+    <string name="arrange_mode_gba">GBA</string>
     <string name="reset_sizes">Reset sizes</string>
     <string name="reset_layout">Reset layout</string>
 
@@ -191,6 +204,8 @@
     <string name="controller_description">Controller layout</string>
     <string name="key_description_a">A</string>
     <string name="key_description_b">B</string>
+    <string name="key_description_l">L</string>
+    <string name="key_description_r">R</string>
     <string name="key_description_start">Start</string>
     <string name="key_description_select">Select</string>
     <string name="key_description_up">Up</string>
@@ -251,7 +266,7 @@
     <string name="romm_library_title">RomM Library</string>
     <string name="romm_settings_title">RomM Server</string>
     <string name="romm_settings_summary">Configure RomM server, downloads, and save sync</string>
-    <string name="romm_settings_description">Connect to your self-hosted RomM server to search and download Game Boy / Game Boy Color ROMs and sync battery saves (.sav).</string>
+    <string name="romm_settings_description">Connect to your self-hosted RomM server to search and download Game Boy / Game Boy Color / Game Boy Advance ROMs and sync battery saves (.sav).</string>
     <string name="romm_server_url_hint">Server URL</string>
     <string name="romm_server_url_helper">Example: https://romm.example.com or http://192.168.1.10:8080</string>
     <string name="romm_username_hint">Username</string>
@@ -265,10 +280,10 @@
     <string name="romm_error_missing_url">Please enter your RomM server URL.</string>
     <string name="romm_testing_connection">Testing connection…</string>
     <string name="romm_anonymous_user">authenticated user</string>
-    <string name="romm_connection_success">Connected to RomM %1$s as %2$s (%3$d GB/GBC platform(s), %4$d total).</string>
+    <string name="romm_connection_success">Connected to RomM %1$s as %2$s (%3$d GB/GBC/GBA platform(s), %4$d total).</string>
     <string name="romm_connection_failed">Connection failed: %1$s</string>
     <string name="romm_search_hint">Search games on RomM…</string>
-    <string name="romm_filter_gb_gbc">GB / GBC</string>
+    <string name="romm_filter_gb_gbc">All (GB / GBC / GBA)</string>
     <string name="romm_filter_all">All Platforms</string>
     <string name="romm_download">Download</string>
     <string name="romm_downloading">Downloading…</string>

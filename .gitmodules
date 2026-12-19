@@ -1,3 +1,6 @@
 [submodule "app/libs/gbcc"]
 	path = app/libs/gbcc
 	url = https://github.com/philj56/gbcc.git
+[submodule "app/libs/mgba"]
+	path = app/libs/mgba
+	url = https://github.com/mgba-emu/mgba.git

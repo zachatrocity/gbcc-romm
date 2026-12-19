@@ -308,4 +308,12 @@
     <color name="theme_teal_dark_inversePrimary"> #00696B </color>
     <color name="theme_teal_dark_shadow"> #000000 </color>
     <color name="theme_teal_dark_primaryInverse"> #00696B </color>
+
+    <!-- GBA shell colors -->
+    <color name="gbaIndigo">#4B3E8C</color>
+    <color name="gbaGlacier">#7B92AA</color>
+    <color name="gbaPlatinum">#8C9096</color>
+    <color name="gbaBlack">#242629</color>
+    <color name="gbaSpice">#D86228</color>
 </resources>
+

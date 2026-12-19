@@ -17,9 +17,18 @@ class RomConfigFragment : PreferenceFragmentCompat() {
     private var save = true
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        dataStore = IniDataStore((requireActivity() as RomConfigActivity).configFile)
+        val romConfigActivity = requireActivity() as RomConfigActivity
+        dataStore = IniDataStore(romConfigActivity.configFile)
         preferenceManager.preferenceDataStore = dataStore
         setPreferencesFromResource(R.xml.rom_config, rootKey)
+
+        if (romConfigActivity.isGba) {
+            findPreference<Preference>("palette")?.isVisible = false
+            findPreference<ListPreference>("shader")?.apply {
+                setEntries(R.array.gba_shader_names_array)
+                setEntryValues(R.array.gba_shader_values_array)
+            }
+        }
     }
 
     override fun onDestroy() {

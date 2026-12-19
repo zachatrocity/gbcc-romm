@@ -32,12 +32,60 @@ import kotlin.math.min
 import kotlin.math.pow
 
 class ArrangeActivity : BaseActivity() {
+    companion object {
+        private const val STATE_GBA_MODE = "gba_mode"
+    }
+
     private val scaleFactorRange : Float = 2f
 
     private lateinit var prefs : SharedPreferences
     private lateinit var binding: ActivityArrangeBinding
+    private var gbaMode = false
+    private var defaultTurboThumbTint: ColorStateList? = null
+    private var defaultTurboTrackTint: ColorStateList? = null
+
+    private fun isGbcSkin(): Boolean = when (prefs.getString("skin", "auto")) {
+        "dmg" -> false
+        "gbc" -> true
+        else -> true
+    }
+
+    private fun resetStandardButtonAppearance() {
+        binding.dpad.dpadBackground.clearColorFilter()
+        binding.buttonA.setImageResource(R.drawable.ic_button_ab)
+        binding.buttonB.setImageResource(R.drawable.ic_button_ab)
+        binding.buttonStart.setImageResource(R.drawable.ic_button_startselect)
+        binding.buttonSelect.setImageResource(R.drawable.ic_button_startselect)
+        binding.buttonStart.rotation = 0f
+        binding.buttonSelect.rotation = 0f
+        binding.turboToggleLayout.turboToggle.thumbTintList = defaultTurboThumbTint
+        binding.turboToggleLayout.turboToggle.trackTintList = defaultTurboTrackTint
+
+        arrayOf(
+            binding.screenBorderTop,
+            binding.screenBorderBottom,
+            binding.screenBorderLeft,
+            binding.screenBorderRight
+        ).forEach { it.clearColorFilter() }
+
+        if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
+            val px = (resources.displayMetrics.density + 0.5f).toInt()
+            binding.bottomLeftCorner.layoutParams.apply {
+                width = 0
+                height = 32 * px
+            }
+            binding.bottomRightCorner.layoutParams.apply {
+                width = 0
+                height = 32 * px
+            }
+            binding.bottomLeftCorner.requestLayout()
+            binding.bottomRightCorner.requestLayout()
+        }
+    }
 
     private fun updateLayout(gbc: Boolean) {
+        resetStandardButtonAppearance()
+
         val bgColor = when (gbc) {
             true -> when (prefs.getString("color", "Teal")) {
                 "Berry" -> R.color.gbcBerry
@@ -54,13 +102,6 @@ class ArrangeActivity : BaseActivity() {
             }
         }
         window.setBackgroundDrawableResource(bgColor)
-
-        binding.resetLayout.setOnClickListener { resetLayout() }
-        binding.resetSizes.setOnClickListener { resetSizes() }
-
-        binding.sliders.abSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
-        binding.sliders.startSelectSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
-        binding.sliders.dpadSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
 
         if (!gbc) {
             val screenBorderColor: Int
@@ -118,9 +159,56 @@ class ArrangeActivity : BaseActivity() {
                     width = 64 * px
                     height = width
                 }
+                binding.bottomLeftCorner.requestLayout()
+                binding.bottomRightCorner.requestLayout()
             }
         }
+    }
 
+    private fun applySystemMode() {
+        if (gbaMode) {
+            resetStandardButtonAppearance()
+            val bgColor = when (prefs.getString("gba_color", "Indigo")) {
+                "Indigo" -> R.color.gbaIndigo
+                "Glacier" -> R.color.gbaGlacier
+                "Platinum" -> R.color.gbaPlatinum
+                "Black" -> R.color.gbaBlack
+                "Spice" -> R.color.gbaSpice
+                else -> R.color.gbaIndigo
+            }
+            window.setBackgroundDrawableResource(bgColor)
+            binding.screen.setAspectRatio(240, 160)
+            binding.buttonL.visibility = View.VISIBLE
+            binding.buttonR.visibility = View.VISIBLE
+            binding.sliders.lrSlider.visibility = View.VISIBLE
+            binding.sliders.lrSliderLabel.visibility = View.VISIBLE
+            binding.toggleSystemMode.setText(R.string.arrange_mode_gba)
+        } else {
+            binding.screen.setAspectRatio(160, 144)
+            binding.buttonL.visibility = View.GONE
+            binding.buttonR.visibility = View.GONE
+            binding.sliders.lrSlider.visibility = View.GONE
+            binding.sliders.lrSliderLabel.visibility = View.GONE
+            binding.toggleSystemMode.setText(R.string.arrange_mode_gb)
+            updateLayout(isGbcSkin())
+        }
+        applyArrangeScreenBounds()
+    }
+
+    private fun applyArrangeScreenBounds() {
+        val aspectW = if (gbaMode) 240 else 160
+        val aspectH = if (gbaMode) 160 else 144
+        ScreenLayoutHelper.applyScreenBounds(
+            screen = binding.screen,
+            containerWidth = binding.layout.width,
+            containerHeight = binding.layout.height,
+            aspectWidth = aspectW,
+            aspectHeight = aspectH,
+            isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        )
+    }
+
+    private fun loadTranslations() {
         binding.buttonA.translationX = prefs.getFloat(getString(R.string.a_offset_x_key), 0f)
         binding.buttonA.translationY = prefs.getFloat(getString(R.string.a_offset_y_key), 0f)
         binding.buttonB.translationX = prefs.getFloat(getString(R.string.b_offset_x_key), 0f)
@@ -133,10 +221,10 @@ class ArrangeActivity : BaseActivity() {
         binding.dpad.root.translationY = prefs.getFloat(getString(R.string.dpad_offset_y_key), 0f)
         binding.turboToggleLayout.root.translationX = prefs.getFloat(getString(R.string.turbo_offset_x_key), 0f)
         binding.turboToggleLayout.root.translationY = prefs.getFloat(getString(R.string.turbo_offset_y_key), 0f)
-
-        if (!prefs.getBoolean("show_turbo", false)) {
-            binding.turboToggleLayout.turboToggle.visibility = View.GONE
-        }
+        binding.buttonL.translationX = prefs.getFloat(getString(R.string.l_offset_x_key), 0f)
+        binding.buttonL.translationY = prefs.getFloat(getString(R.string.l_offset_y_key), 0f)
+        binding.buttonR.translationX = prefs.getFloat(getString(R.string.r_offset_x_key), 0f)
+        binding.buttonR.translationY = prefs.getFloat(getString(R.string.r_offset_y_key), 0f)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -152,9 +240,16 @@ class ArrangeActivity : BaseActivity() {
 
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         requestedOrientation = prefs.getString("orientation", "-1")?.toInt() ?: -1
+        gbaMode = savedInstanceState?.getBoolean(STATE_GBA_MODE, false) ?: false
 
         binding = ActivityArrangeBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.layout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyArrangeScreenBounds()
+        }
+
+        defaultTurboThumbTint = binding.turboToggleLayout.turboToggle.thumbTintList
+        defaultTurboTrackTint = binding.turboToggleLayout.turboToggle.trackTintList
 
         hideNavigation()
 
@@ -175,6 +270,10 @@ class ArrangeActivity : BaseActivity() {
             binding.dpad.root.gridBase = gridBase
             binding.turboToggleLayout.root.gridSize = gridSize
             binding.turboToggleLayout.root.gridBase = gridBase
+            binding.buttonL.gridSize = gridSize
+            binding.buttonL.gridBase = gridBase
+            binding.buttonR.gridSize = gridSize
+            binding.buttonR.gridBase = gridBase
         }
 
         binding.placeholderTouchTarget.setOnTouchListener { v, _ ->
@@ -187,13 +286,30 @@ class ArrangeActivity : BaseActivity() {
             return@setOnTouchListener true
         }
 
-        updateLayout(
-            when(prefs.getString("skin", "auto")) {
-                "dmg" -> false
-                "gbc" -> true
-                else -> true
-            }
-        )
+        binding.resetLayout.setOnClickListener { resetLayout() }
+        binding.resetSizes.setOnClickListener { resetSizes() }
+        binding.toggleSystemMode.setOnClickListener {
+            gbaMode = !gbaMode
+            applySystemMode()
+        }
+
+        binding.sliders.abSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
+        binding.sliders.startSelectSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
+        binding.sliders.dpadSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
+        binding.sliders.lrSlider.addOnChangeListener { slider, value, fromUser -> onValueChange(slider, value, fromUser) }
+
+        if (!prefs.getBoolean("show_turbo", false)) {
+            binding.turboToggleLayout.root.visibility = View.GONE
+            binding.turboToggleLayout.turboToggle.visibility = View.GONE
+        }
+
+        loadTranslations()
+        applySystemMode()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_GBA_MODE, gbaMode)
     }
 
     override fun onResume() {
@@ -201,6 +317,12 @@ class ArrangeActivity : BaseActivity() {
         binding.sliders.abSlider.value = sizeToValue(prefs.getFloat(getString(R.string.a_scale_key), 1f))
         binding.sliders.startSelectSlider.value = sizeToValue(prefs.getFloat(getString(R.string.start_scale_key), 1f))
         binding.sliders.dpadSlider.value = sizeToValue(prefs.getFloat(getString(R.string.dpad_scale_key), 1f))
+        val lrScale = prefs.getFloat(getString(R.string.l_scale_key), 1f)
+        binding.sliders.lrSlider.value = sizeToValue(lrScale)
+        binding.buttonL.scaleX = lrScale
+        binding.buttonL.scaleY = lrScale
+        binding.buttonR.scaleX = lrScale
+        binding.buttonR.scaleY = lrScale
     }
 
     override fun onPause() {
@@ -211,6 +333,8 @@ class ArrangeActivity : BaseActivity() {
             putFloat(getString(R.string.select_scale_key), binding.buttonSelect.scaleX)
             putFloat(getString(R.string.dpad_scale_key), binding.dpad.root.scaleX)
             putFloat(getString(R.string.turbo_scale_key), binding.turboToggleLayout.root.scaleX)
+            putFloat(getString(R.string.l_scale_key), binding.buttonL.scaleX)
+            putFloat(getString(R.string.r_scale_key), binding.buttonR.scaleX)
 
             putFloat(getString(R.string.a_offset_x_key), binding.buttonA.translationX)
             putFloat(getString(R.string.a_offset_y_key), binding.buttonA.translationY)
@@ -224,6 +348,10 @@ class ArrangeActivity : BaseActivity() {
             putFloat(getString(R.string.dpad_offset_y_key), binding.dpad.root.translationY)
             putFloat(getString(R.string.turbo_offset_x_key), binding.turboToggleLayout.root.translationX)
             putFloat(getString(R.string.turbo_offset_y_key), binding.turboToggleLayout.root.translationY)
+            putFloat(getString(R.string.l_offset_x_key), binding.buttonL.translationX)
+            putFloat(getString(R.string.l_offset_y_key), binding.buttonL.translationY)
+            putFloat(getString(R.string.r_offset_x_key), binding.buttonR.translationX)
+            putFloat(getString(R.string.r_offset_y_key), binding.buttonR.translationY)
             apply()
         }
         super.onPause()
@@ -233,6 +361,7 @@ class ArrangeActivity : BaseActivity() {
         binding.sliders.abSlider.value = 0.5F
         binding.sliders.startSelectSlider.value = 0.5F
         binding.sliders.dpadSlider.value = 0.5F
+        binding.sliders.lrSlider.value = 0.5F
         binding.turboToggleLayout.root.scaleX = 1f
         binding.turboToggleLayout.root.scaleY = 1f
     }
@@ -250,6 +379,10 @@ class ArrangeActivity : BaseActivity() {
         binding.dpad.root.translationY = 0f
         binding.turboToggleLayout.root.translationX = 0f
         binding.turboToggleLayout.root.translationY = 0f
+        binding.buttonL.translationX = 0f
+        binding.buttonL.translationY = 0f
+        binding.buttonR.translationX = 0f
+        binding.buttonR.translationY = 0f
     }
 
     private fun valueToSize(value: Float) : Float {
@@ -283,6 +416,13 @@ class ArrangeActivity : BaseActivity() {
             R.id.dpadSlider -> {
                 binding.dpad.root.scaleX = scale
                 binding.dpad.root.scaleY = scale
+            }
+
+            R.id.lrSlider -> {
+                binding.buttonL.scaleX = scale
+                binding.buttonL.scaleY = scale
+                binding.buttonR.scaleX = scale
+                binding.buttonR.scaleY = scale
             }
         }
     }
